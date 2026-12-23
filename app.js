@@ -39,9 +39,20 @@ function header(title, back) {
     h('div', {}, back ? button('كل الأقسام', home) : null, ' ', button('خروج', () => db.auth.signOut())));
 }
 
+function accountingTile() {
+  const tile = button('', () => {
+    if (typeof accountingModule === 'function') accountingModule();
+    else alert('ملف accounting.js غير محمّل');
+  }, 'tile');
+  tile.style.setProperty('--c', '#1f7a5c');
+  tile.append('📒 المحاسبة', h('b', { textContent: 'ERP' }));
+  return tile;
+}
+
 async function home() {
   mine = new Set(check(await db.from('memberships').select('dept_id').eq('user_id', user.id)).map(m => m.dept_id));
   const tiles = await Promise.all(depts.filter(d => !d.parent).map(deptTile));
+  if (isAdmin || mine.size > 0) tiles.push(accountingTile());
   show(header('لوحة التحكم'), h('div', { className: 'wrap grid' }, tiles));
 }
 
