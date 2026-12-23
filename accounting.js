@@ -149,5 +149,5 @@ async function accountingModule() {
     balanceBox
   );
 
-  show(header('📒 المحاسبة', true), page);
+  show(header('📒 الحسابات, true), page);
 }
