@@ -51,7 +51,7 @@ async function hrBoard() {
       check(await db.from('hr_info').upsert({ user_id: p.id, [key]: e.target.value || null }));
     } });
     const a = present.find(x => x.user_id === p.id);
-    return [who(p.id), field('job', 'text'), field('phone', 'tel'), field('salary', 'number'),
+    return [h('div', {}, who(p.id), ' ', button('📁 المستندات', () => employeeDocs(p.id, who(p.id), true))), field('job', 'text'), field('phone', 'tel'), field('salary', 'number'),
       time(a?.check_in), time(a?.check_out), month.find(m => m.user_id === p.id)?.days ?? 0];
   });
 
@@ -78,3 +78,36 @@ department = async d => {
   if (d.id === 'hr')
     app.querySelector('.wrap')?.prepend(button('👥 لوحة الموظفين والإجازات', () => hrBoard(), 'main'));
 };
+
+// مستندات الموظف: شهادات وصور وملفات PDF
+async function employeeDocs(uid, name, canEdit) {
+  const list = check(await db.from('employee_docs').select().eq('user_id', uid).order('created_at', { ascending: false }));
+  const label = h('input', { placeholder: 'اسم المستند (مثلاً: المؤهل)', required: true });
+  const file = h('input', { type: 'file', accept: 'image/*,application/pdf', required: true });
+  const form = h('form', { onsubmit: async e => {
+    e.preventDefault();
+    const f = file.files[0];
+    if (f.size > 10 * 1024 * 1024) return alert('أقصى حجم 10 ميجا');
+    e.submitter.disabled = true;
+    const path = `${uid}/${crypto.randomUUID()}.${f.type === 'application/pdf' ? 'pdf' : f.type.split('/')[1]}`;
+    check(await db.storage.from('hrfiles').upload(path, f, { contentType: f.type }));
+    check(await db.from('employee_docs').insert({ user_id: uid, title: label.value, path }));
+    employeeDocs(uid, name, canEdit);
+  } }, label, file, h('button', { className: 'main', textContent: 'رفع' }));
+
+  const rows = list.map(doc => [doc.title, new Date(doc.created_at).toLocaleDateString('ar-EG'),
+    h('div', {}, button('فتح', async e => {
+      const { signedUrl } = check(await db.storage.from('hrfiles').createSignedUrl(doc.path, 600));
+      e.target.replaceWith(h('a', { href: signedUrl, target: '_blank', rel: 'noopener', textContent: 'اضغط للعرض' }));
+    }), ' ', canEdit ? button('حذف', async () => {
+      if (!confirm(`حذف ${doc.title}؟`)) return;
+      check(await db.storage.from('hrfiles').remove([doc.path]));
+      check(await db.from('employee_docs').delete().eq('id', doc.id));
+      employeeDocs(uid, name, canEdit);
+    }) : null)]);
+
+  show(header(`📁 ${name}`, true), h('div', { className: 'wrap' },
+    button('رجوع', () => canEdit ? hrBoard() : myFile()),
+    canEdit ? h('div', { className: 'box' }, form) : null,
+    grid(['المستند', 'التاريخ', ''], rows)));
+}
