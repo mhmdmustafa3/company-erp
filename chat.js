@@ -3,7 +3,13 @@ document.head.append(h('style', { textContent: `
   .msgs{height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
   .msg{background:var(--bg);border-radius:12px;padding:8px 12px;align-self:flex-start;max-width:85%;overflow-wrap:anywhere}
   .msg.me{align-self:flex-end;border:2px solid var(--c)}
-  .msg small{display:block;opacity:.7} audio{max-width:100%}` }));
+  .msg small{display:block;opacity:.7} audio{max-width:100%}
+  .msg img{display:block;max-width:100%;border-radius:8px}
+  form.bar{flex-wrap:nowrap;align-items:center}
+  form.bar>*{flex:0 0 auto} form.bar>input:not([type=file]){flex:1;min-width:0;border-radius:24px}
+  .round{width:48px;height:48px;border-radius:50%;padding:0}
+  .round[hidden]{display:none}
+  .fab{position:fixed;bottom:20px;left:20px;width:60px;height:60px;border-radius:50%;font-size:1.6rem;box-shadow:0 4px 12px #0006}` }));
 
 async function chat(d, room = 'عام') {
   const rooms = check(await db.from('rooms').select('name').eq('dept_id', d.id)).map(r => r.name);
@@ -23,38 +29,61 @@ async function chat(d, room = 'عام') {
     check(await db.from('messages').insert({ dept_id: d.id, room, ...message }));
     await load();
   };
-  const text = h('input', { placeholder: 'اكتب رسالة…', maxLength: 2000 });
-  const mic = button('🎤 تسجيل', record);
-  const form = h('form', { onsubmit: async e => {
+  const text = h('input', { placeholder: 'رسالة…', maxLength: 2000, oninput: () => paint() });
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+    if (!file.files[0]) return;
+    const path = `${d.id}/${crypto.randomUUID()}.jpg`;
+    check(await db.storage.from('voice').upload(path, await shrink(file.files[0]), { contentType: 'image/jpeg' }));
+    await send({ image: path });
+    file.value = '';
+  } });
+  const photo = button('📷', () => file.click(), 'round');
+  const cancel = button('✕', () => { discard = true; recorder.stop(); }, 'round');
+  const action = h('button', { className: 'round main' });
+  let recorder, discard = false;
+  const recording = () => recorder?.state === 'recording';
+  // مايك عندما تكون الخانة فارغة، وسهم إرسال عند الكتابة أو التسجيل
+  function paint() {
+    const arrow = recording() || text.value.trim();
+    action.textContent = arrow ? '➤' : '🎤';
+    action.ariaLabel = arrow ? 'إرسال' : 'تسجيل صوتي';
+    cancel.hidden = !recording();
+    photo.hidden = recording();
+    text.disabled = recording();
+    text.placeholder = recording() ? '🔴 جاري التسجيل…' : 'رسالة…';
+  }
+  const form = h('form', { className: 'bar', onsubmit: async e => {
     e.preventDefault();
+    if (recording()) return recorder.stop();
     const body = text.value.trim();
-    if (!body) return;
-    await send({ body });
+    if (!body) return record();
     text.value = '';
-  } }, text, h('button', { className: 'main', textContent: 'إرسال' }), mic);
+    paint();
+    await send({ body });
+  } }, cancel, photo, text, action, file);
 
-  let recorder;
   async function record() {
-    if (recorder?.state === 'recording') return recorder.stop();
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
     catch { return alert('اسمح للمتصفح باستخدام الميكروفون، أو افتح الموقع من Chrome'); }
     const parts = [];
+    discard = false;
     recorder = new MediaRecorder(stream);
     recorder.ondataavailable = e => parts.push(e.data);
     recorder.onstop = async () => {
       stream.getTracks().forEach(t => t.stop());
-      mic.textContent = '🎤 تسجيل';
-      if (!list.isConnected) return; // خرج من الشات: لا يُرسل شيء
+      paint();
+      if (discard || !list.isConnected) return;
       const type = recorder.mimeType.split(';')[0];
       const path = `${d.id}/${crypto.randomUUID()}.${type.split('/')[1]}`;
       check(await db.storage.from('voice').upload(path, new Blob(parts, { type }), { contentType: type }));
       await send({ voice: path });
     };
     recorder.start();
-    mic.textContent = '⏹ إيقاف وإرسال';
-    setTimeout(() => recorder.state === 'recording' && recorder.stop(), 120000);
+    paint();
+    setTimeout(() => recording() && recorder.stop(), 120000);
   }
+  paint();
 
   let last = 0, busy = false;
   async function load() {
@@ -70,6 +99,10 @@ async function chat(d, room = 'عام') {
       if (m.voice) {
         const { data: signed } = await db.storage.from('voice').createSignedUrl(m.voice, 3600);
         if (signed) el.append(h('audio', { controls: true, src: signed.signedUrl }));
+      }
+      if (m.image) {
+        const { data: signed } = await db.storage.from('voice').createSignedUrl(m.image, 3600);
+        if (signed) el.append(h('img', { src: signed.signedUrl, alt: 'صورة', onload: () => list.scrollTop = list.scrollHeight }));
       }
       if (isAdmin) el.append(button('حذف', async () => {
         if (!confirm('تحذف الرسالة؟')) return;
@@ -96,5 +129,7 @@ async function chat(d, room = 'عام') {
 const openDepartment = department;
 department = async d => {
   await openDepartment(d);
-  app.querySelector('.wrap')?.prepend(h('p', {}, button('💬 شات القسم والجروبات', () => chat(d), 'main')));
+  const icon = button('💬', () => chat(d), 'main fab');
+  icon.ariaLabel = 'شات القسم';
+  app.querySelector('.wrap')?.append(icon);
 };
