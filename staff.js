@@ -17,11 +17,20 @@ async function staff(created) {
   const list = check(await db.from('profiles').select().not('code', 'is', null).order('code'));
   const name = h('input', { placeholder: 'اسم الموظف', required: true });
   const prefix = h('input', { placeholder: 'حروف الكود مثل STK', required: true, pattern: '[A-Za-z]{2,5}', value: 'EMP' });
+  const sections = () => allDepts.filter(d => !d.parent && d.id !== 'attendance');
+  const picker = current => h('select', { required: true },
+    h('option', { value: '', textContent: 'اختار القسم' }),
+    sections().map(d => h('option', { value: d.id, textContent: d.name, selected: d.id === current })));
+  const assign = async (uid, d) => check(await db.rpc('assign_department', { uid, d }));
+  const section = picker();
   const form = h('form', { onsubmit: async e => {
     e.preventDefault();
     e.submitter.disabled = true;
-    staff(check(await db.rpc('create_employee', { full_name: name.value, prefix: prefix.value.toUpperCase() })));
-  } }, name, prefix, h('button', { className: 'main', textContent: 'إنشاء حساب' }));
+    const account = check(await db.rpc('create_employee', { full_name: name.value, prefix: prefix.value.toUpperCase() }));
+    const { id } = check(await db.from('profiles').select('id').eq('code', account.code).single());
+    await assign(id, section.value);
+    staff(account);
+  } }, name, section, prefix, h('button', { className: 'main', textContent: 'إنشاء حساب' }));
 
   const secret = created && h('div', { className: 'box' },
     h('p', { textContent: 'انسخ البيانات الآن، الباسورد لن يظهر مرة أخرى' }),
@@ -30,6 +39,11 @@ async function staff(created) {
 
   const rows = list.map(p => h('tr', {},
     h('td', { textContent: p.code }), h('td', { textContent: p.name }),
+    h('td', {}, (() => {
+      const select = picker(p.dept_id);
+      select.onchange = async () => { if (select.value) { await assign(p.id, select.value); p.dept_id = select.value; } };
+      return select;
+    })()),
     h('td', { textContent: p.active ? 'يعمل' : 'موقوف' }),
     h('td', {},
       button('باسورد جديد', async () => {
@@ -39,6 +53,7 @@ async function staff(created) {
       button(p.active ? 'إيقاف' : 'تفعيل', async () => {
         if (!confirm(`${p.active ? 'إيقاف' : 'تفعيل'} ${p.name}؟`)) return;
         check(await db.rpc('set_employee_active', { uid: p.id, enabled: !p.active }));
+        if (!p.active && p.dept_id) await assign(p.id, p.dept_id);
         staff();
       }))));
 
@@ -47,9 +62,25 @@ async function staff(created) {
     h('div', { className: 'box scroll' }, h('table', {}, h('tbody', {}, rows)))));
 }
 
+// كل موظف يرى قسمه فقط، وقسم الحضور القديم مخفي (البديل: ملفي)
+let allDepts = [], loadedFor;
 const openHome = home;
 home = async () => {
+  if (loadedFor !== depts) {
+    allDepts = depts;
+  } 
+  const own = check(await db.from('memberships').select('dept_id').eq('user_id', user.id)).map(m => m.dept_id);
+  depts = allDepts.filter(d => d.id !== 'attendance' && (isAdmin || own.includes(d.id) || own.includes(d.parent)));
+  loadedFor = depts;
   await openHome();
   if (isAdmin)
     app.querySelector('.wrap')?.prepend(button('👤 حسابات الموظفين', () => staff(), 'tile'));
+};
+
+// لم تعد هناك حاجة لباسورد الأقسام
+const basePanel = adminPanel;
+adminPanel = d => {
+  const panel = basePanel(d);
+  panel.querySelector('input[type=password]')?.closest('form').remove();
+  return panel;
 };
