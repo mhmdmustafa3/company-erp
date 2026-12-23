@@ -88,10 +88,13 @@ department = async d => {
 document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=5, user-scalable=yes';
 document.head.append(h('style', { textContent: `
   html,body{touch-action:pan-x pan-y pinch-zoom}
-  .free{overflow:auto;max-height:65vh;background:var(--card)}
-  .free table{width:auto} .free th,.free td{border:1px solid var(--line);padding:0;text-align:center}
-  .free th{padding:4px 10px;position:sticky;top:0;background:var(--card)}
-  .free input{width:100px;border:0;border-radius:0;padding:8px}` }));
+  .free{overflow:auto;max-height:70vh;background:var(--card);padding-bottom:100px}
+  .free table{width:auto;border-collapse:collapse}
+  .free th,.free td{border:1px solid var(--line);padding:0;text-align:center;vertical-align:middle}
+  .free th{padding:6px 10px;position:sticky;top:0;background:var(--card);z-index:2}
+  .free tbody th{position:sticky;left:0;z-index:1}
+  .free input{width:100%;height:100%;min-width:100px;min-height:40px;border:0;border-radius:0;padding:8px;background:transparent;color:inherit;text-align:center}
+  .free td.selected-cell{outline:2px solid #f2b705;outline-offset:-2px;position:relative;z-index:3}` }));
 
 // معادلات بسيطة: + - * / () و SUM و AVERAGE
 function cellValue(cells, key, seen = new Set()) {
@@ -150,53 +153,49 @@ async function freeSheets(d) {
   show(top, page);
 }
 
-async function openSheet(d, id) {
-  const s = check(await db.from('sheets').select().eq('id', id).single());
-  const letters = Array.from({ length: s.n_cols }, (_, i) => String.fromCharCode(65 + i));
-  const inputs = [];
-  const refresh = () => inputs.forEach(([key, el]) => { if (el !== document.activeElement) el.value = cellValue(s.cells, key); });
-  const cell = key => {
-    const el = h('input', {
-      ariaLabel: key,
-      onfocus: () => el.value = s.cells[key] ?? '',
-      onblur: async () => {
-        const val = el.value;
-        if (val !== (s.cells[key] ?? '')) {
-          check(await db.rpc('set_cell', { sid: id, cell: key, val }));
-          if (val) s.cells[key] = val; else delete s.cells[key];
-        }
-        refresh();
-      }
-    });
-    inputs.push([key, el]);
-    return el;
-  };
-  const table = h('table', { dir: 'ltr' },
-    h('thead', {}, h('tr', {}, h('th'), letters.map(l => h('th', { textContent: l })))),
-    h('tbody', {}, Array.from({ length: s.n_rows }, (_, r) => h('tr', {},
-      h('th', { textContent: r + 1 }), letters.map(l => h('td', {}, cell(l + (r + 1))))))));
-  const grow = async change => { check(await db.from('sheets').update(change).eq('id', id)); openSheet(d, id); };
-  let zoom = 1;
-  const scale = step => { zoom = Math.min(2, Math.max(0.5, zoom + step)); table.style.zoom = zoom; };
-  const page = h('div', { className: 'wrap' },
-    h('p', {}, button('رجوع', () => freeSheets(d)), ' ',
-      button('+ صف', () => grow({ n_rows: Math.min(200, s.n_rows + 10) })), ' ',
-      button('+ عمود', () => grow({ n_cols: Math.min(26, s.n_cols + 1) })), ' ',
-      button('🔍+', () => scale(0.2)), ' ', button('🔍−', () => scale(-0.2)), ' ',
-      isAdmin ? button('حذف الشيت', async () => {
-        if (!confirm(`حذف ${s.name}؟`)) return;
-        check(await db.from('sheets').delete().eq('id', id));
-        freeSheets(d);
-      }) : null),
-    h('div', { className: 'free' }, table));
-  const top = header(`📑 ${s.name}`, true);
-  [top, page].forEach(el => el.style.setProperty('--c', d.color));
-  show(top, page);
-  refresh();
+// إدارة الشريط العائم للخلايا (تلوين، دمج، توسيع، تطويل)
+function getToolbar() {
+  let bar = document.getElementById('cellToolbar');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'cellToolbar';
+  bar.className = 'cell-toolbar';
+  bar.innerHTML = `
+    <label title="لون الخلية">خلفية <input type="color" id="bgPick" value="#1e2433"></label>
+    <label title="لون الخط">خط <input type="color" id="fgPick" value="#eef0f6"></label>
+    <button type="button" id="tbMergeR">دمج ↔</button>
+    <button type="button" id="tbMergeD">دمج ↕</button>
+    <button type="button" id="tbUnmerge">فك الدمج</button>
+    <button type="button" id="tbWiden">توسيع +</button>
+    <button type="button" id="tbNarrow">تضييق −</button>
+    <button type="button" id="tbTaller">تطويل صف +</button>
+    <button type="button" id="tbClose">✕</button>
+  `;
+  document.body.appendChild(bar);
+  return bar;
 }
 
-const beforeSheets = department;
-department = async d => {
-  await beforeSheets(d);
-  app.querySelector('.wrap')?.prepend(h('p', {}, button('📑 الشيتات', () => freeSheets(d), 'main')));
-};
+async function openSheet(d, id) {
+  const s = check(await db.from('sheets').select().eq('id', id).single());
+  s.cells = s.cells || {};
+
+  // قراءة وحفظ التنسيقات والمقاسات والدمج داخل s.cells
+  const readMeta = (k, def = {}) => {
+    try { return JSON.parse(s.cells[k] || 'null') || def; } catch { return def; }
+  };
+  const writeMeta = async (k, val) => {
+    const str = JSON.stringify(val);
+    check(await db.rpc('set_cell', { sid: id, cell: k, val: str }));
+    s.cells[k] = str;
+  };
+
+  const styles = readMeta('_meta_styles', {});   // { A1: { bg, fg } }
+  const merges = readMeta('_meta_merges', {});   // { A1: { cs, rs } }
+  const colWidths = readMeta('_meta_cols', {});  // { A: 140 }
+  const rowHeights = readMeta('_meta_rows', {}); // { 1: 60 }
+
+  // حساب الخلايا المخفية بسبب الدمج
+  const hidden = new Set();
+  const letters = Array.from({ length: s.n_cols }, (_, i) => String.fromCharCode(65 + i));
+  Object.entries(merges).forEach(([key, m]) => {
+    const cIdx = key.char
