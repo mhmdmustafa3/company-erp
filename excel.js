@@ -303,3 +303,16 @@ department = async d => {
   await beforeSheets(d);
   app.querySelector('.wrap')?.prepend(h('p', {}, button('📑 شيتات فاضية', () => freeSheets(d), 'main')));
 };
+
+// الخلية تكبر تلقائياً حسب طول الكتابة
+const ruler = document.createElement('canvas').getContext('2d');
+function fitCell(el) {
+  if (!el.matches?.('.sheet td input, .free td input')) return;
+  el.dataset.base ||= parseFloat(el.style.width) || 110;
+  const style = getComputedStyle(el);
+  ruler.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  el.style.width = `${Math.max(+el.dataset.base, Math.ceil(ruler.measureText(el.value).width) + 36)}px`;
+}
+const fitAll = () => app.querySelectorAll('.sheet td input, .free td input').forEach(fitCell);
+['input', 'focusin', 'focusout'].forEach(type => app.addEventListener(type, e => setTimeout(() => fitCell(e.target))));
+new MutationObserver(() => setTimeout(fitAll)).observe(app, { childList: true });
