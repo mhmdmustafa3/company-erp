@@ -29,3 +29,9 @@ header { flex-wrap:wrap; }
 .cell-toolbar.active { display:flex; }
 .cell-toolbar button, .cell-toolbar label { font-size:.85rem; padding:6px 10px; }
 .cell-toolbar input { width:28px; height:24px; padding:0; vertical-align:middle; }
+
+.fab.fab2 { bottom:92px; }
+.fab { display:grid; place-items:center; padding:0; z-index:15; }
+.wrap > button.main:not(.fab), .wrap > p > button.main { display:block; width:100%; margin-bottom:10px; }
+.wrap { padding-bottom:170px; }
+[hidden] { display:none !important; }

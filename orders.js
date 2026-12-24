@@ -26,6 +26,8 @@ async function ordersView(d, page) {
 
   if (!warehouse) {
     const lines = [];
+    const fields = check(await db.from('fields').select().eq('dept_id', d.id).order('created_at'));
+    const extras = fields.map(x => h('input', { type: x.type, placeholder: x.label, title: x.label }));
     const partner = h('input', { placeholder: k.partner, required: true });
     const note = h('input', { placeholder: 'ملاحظات (اختياري)' });
     const item = h('select', {}, items.map(i => h('option', { value: i.id,
@@ -45,12 +47,13 @@ async function ordersView(d, page) {
     const submit = button('اعتماد وإرسال للمخازن', async () => {
       if (!partner.value.trim() || !lines.length) return alert(`اكتب ${k.partner} وضيف صنف على الأقل`);
       submit.disabled = true;
-      const { error } = await db.rpc('create_order', { p_kind: kind, p_partner: partner.value, p_note: note.value, p_lines: lines });
+      const { error } = await db.rpc('create_order', { p_kind: kind, p_partner: partner.value, p_lines: lines,
+        p_note: [note.value, ...extras.map(x => x.value && `${x.title}: ${x.value}`)].filter(Boolean).join(' · ') });
       if (error) { submit.disabled = false; return alert(error.message); }
       department(d);
     }, 'main');
     page.append(h('div', { className: 'box' }, h('h3', { textContent: `${k.title} جديد` }),
-      h('form', { onsubmit: e => e.preventDefault() }, partner, note, item, qty, price, button('➕ إضافة الصنف', addLine)),
+      h('form', { onsubmit: e => e.preventDefault() }, partner, note, ...extras, item, qty, price, button('➕ إضافة الصنف', addLine)),
       list, h('p', {}, submit), items.length ? null : h('p', { textContent: 'سجّل الأصناف أولاً من «الأصناف والأرصدة»' })));
   }
 
@@ -108,11 +111,16 @@ department = async d => {
   await departmentBeforeOrders(d);
   const page = app.querySelector('.wrap');
   if (!page) return;
-  if (d.id === 'stock') // الرئيسية للمخازن: الأيقونات فقط
-    page.querySelectorAll(':scope > .box:not(.grid)').forEach(el => el.remove());
   if (VIEWS[d.id]) {
     // الأقسام التي ليست لها بنود لا تعرض النموذج الفارغ
-    if (!['stock_in', 'stock_out'].includes(d.id)) page.querySelectorAll(':scope > .box').forEach(el => el.remove());
+    const orderPage = ['sales', 'purchases'].includes(d.id);
+    const { count } = await db.from('fields').select('*', { count: 'exact', head: true }).eq('dept_id', d.id);
+    if (orderPage || !count)
+      page.querySelectorAll(':scope > .box').forEach(el => {
+        if (el.querySelector('h3')?.textContent !== 'إعدادات الإدارة') el.remove();
+      });
+    if (orderPage)
+      page.querySelectorAll(':scope > p > button').forEach(el => { if (el.textContent.startsWith('📥')) el.parentElement.remove(); });
     const section = h('div');
     page.querySelector(':scope > .box') ? page.querySelector(':scope > .box').before(section) : page.append(section);
     await ordersView(d, section);

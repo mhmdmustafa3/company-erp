@@ -107,20 +107,22 @@ function adminPanel(d) {
   const label = h('input', { placeholder: 'اسم البند الجديد', required: true });
   const type = h('select', {}, [['text', 'نص'], ['number', 'رقم'], ['date', 'تاريخ'], ['time', 'وقت'], ['url', 'رابط']]
     .map(([value, textContent]) => h('option', { value, textContent })));
-  const current = h('div', { className: 'grid', hidden: true });
+  const current = h('select', { ariaLabel: 'مسح بند', style: 'width:100%;margin-top:12px' }, h('option', { value: '', textContent: '🗑 مسح بند' }));
   db.from('fields').select().eq('dept_id', d.id).order('created_at').then(({ data }) =>
-    current.append(...(data || []).map(f => h('p', {}, button(f.label, async () => {
-      if (!confirm(`مسح البند "${f.label}" من القسم؟ بياناته لن تظهر بعدها`)) return;
-      check(await db.from('fields').delete().eq('id', f.id));
-      department(d);
-    })))));
+    current.append(...(data || []).map(f => h('option', { value: f.id, textContent: f.label }))));
+  current.onchange = async () => {
+    const id = current.value, label = current.selectedOptions[0].textContent;
+    current.value = '';
+    if (!id || !confirm(`مسح البند "${label}"؟ بياناته لن تظهر بعدها`)) return;
+    check(await db.from('fields').delete().eq('id', id));
+    department(d);
+  };
   return h('div', { className: 'box' }, h('h3', { textContent: 'إعدادات الإدارة' }),
     h('form', { onsubmit: async e => {
       e.preventDefault();
       check(await db.from('fields').insert({ dept_id: d.id, label: label.value, type: type.value }));
       department(d);
     } }, label, type, h('button', { textContent: 'إضافة بند' })),
-    h('p', {}, button('🗑 مسح بند', () => current.hidden = !current.hidden)),
     current);
 }
 

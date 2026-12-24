@@ -83,7 +83,7 @@ department = async d => {
   // يظهر في كل الأقسام: قسم له بنود يعرض سجلاته كشيت، وغيره يفتح شيتات فاضية
   app.querySelector('.wrap')?.prepend(h('p', {}, button('📊 شيت Excel', async () => {
     const { count } = await db.from('fields').select('*', { count: 'exact', head: true }).eq('dept_id', d.id);
-    count ? sheet(d) : freeSheets(d);
+    count && !['sales', 'purchases'].includes(d.id) ? sheet(d) : freeSheets(d);
   }, 'main')));
 };
 
