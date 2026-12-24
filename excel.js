@@ -216,20 +216,51 @@ async function openSheet(d, id, focusKey) {
     button('تضييق −', () => resize(widths, 'cols', picked[0], 100, -30)),
     button('تطويل +', () => resize(heights, 'rows', picked.slice(1), 40, 20)),
     button('✕', () => bar.classList.remove('active')));
-  const grow = async change => { check(await db.from('sheets').update(change).eq('id', id)); openSheet(d, id); };
+  const rtl = meta('dir') === 'rtl';
+  table.dir = rtl ? 'rtl' : 'ltr';
+  const grow = async change => { await pending; check(await db.from('sheets').update(change).eq('id', id)); openSheet(d, id); };
   let zoom = 1;
   const scale = step => { zoom = Math.min(2, Math.max(0.5, zoom + step)); table.style.zoom = zoom; };
+  const exportSheet = () => {
+    const csv = Array.from({ length: s.n_rows }, (_, r) => letters.map(l =>
+      `"${String(cellValue(s.cells, l + (r + 1))).replace(/^[=+@]/, "'$&").replaceAll('"', '""')}"`).join(',')).join('\r\n');
+    h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })), download: `${s.name}.csv` }).click();
+  };
+  // لصق جدول (من المساعد الذكي أو Excel) بعد آخر سطر مكتوب
+  const pasted = h('textarea', { rows: 6, placeholder: 'الصق الجدول هنا وراجعه', style: 'width:100%' });
+  const addRows = async () => {
+    const lines = pasted.value.split('\n').map(l => l.trim().replace(/^\||\|$/g, ''))
+      .filter(l => l && !/^[-|:\s]+$/.test(l)).map(l => l.split(/\t|\|/).map(v => v.trim()));
+    if (!lines.length) return;
+    await pending;
+    const fresh = check(await db.from('sheets').select('cells').eq('id', id).single()).cells;
+    const start = Math.max(0, ...Object.keys(fresh).filter(k => /^[A-Z]\d+$/.test(k)).map(k => +k.slice(1)));
+    const width = Math.max(...lines.map(l => l.length));
+    if (start + lines.length > 200 || width > 26) return alert('الجدول أكبر من حجم الشيت (200 صف و26 عمود)');
+    lines.forEach((line, r) => line.forEach((v, c) => {
+      // المعادلات لا تُنفَّذ من النص الملصوق
+      if (v) fresh[String.fromCharCode(65 + c) + (start + r + 1)] = v.replace(/^=+/, '');
+    }));
+    await grow({ cells: fresh, n_rows: Math.max(s.n_rows, start + lines.length), n_cols: Math.max(s.n_cols, width) });
+  };
+  const settings = h('div', { className: 'box', hidden: true }, h('div', { className: 'grid' },
+    button(rtl ? 'اتجاه: من اليمين ⇄' : 'اتجاه: من الشمال ⇄', () => save('dir', rtl ? 'ltr' : 'rtl')),
+    button('+ 10 صفوف', () => grow({ n_rows: Math.min(200, s.n_rows + 10) })),
+    button('+ عمود', () => grow({ n_cols: Math.min(26, s.n_cols + 1) })),
+    button('🔍 تكبير', () => scale(0.2)), button('🔍 تصغير', () => scale(-0.2)),
+    button('✏ تغيير الاسم', () => { const n = prompt('اسم الشيت', s.name)?.trim(); if (n) grow({ name: n.slice(0, 60) }); }),
+    button('⬇ تصدير Excel', exportSheet),
+    button('🤖 المساعد الذكي', () => aiHelper(() => openSheet(d, id))),
+    isAdmin ? button('🗑 حذف الشيت', async () => {
+      if (!confirm(`حذف ${s.name}؟`)) return;
+      check(await db.from('sheets').delete().eq('id', id));
+      freeSheets(d);
+    }) : null),
+    h('h3', { textContent: '📥 لصق جدول' }), pasted, button('إضافة للشيت', addRows, 'main'));
+  const gear = button('⚙', () => { settings.hidden = !settings.hidden; if (!settings.hidden) settings.scrollIntoView(); }, 'main fab');
+  gear.ariaLabel = 'إعدادات الشيت';
   const page = h('div', { className: 'wrap' },
-    h('p', {}, button('رجوع', () => freeSheets(d)), ' ',
-      button('+ صف', () => grow({ n_rows: Math.min(200, s.n_rows + 10) })), ' ',
-      button('+ عمود', () => grow({ n_cols: Math.min(26, s.n_cols + 1) })), ' ',
-      button('🔍+', () => scale(0.2)), ' ', button('🔍−', () => scale(-0.2)), ' ',
-      isAdmin ? button('حذف الشيت', async () => {
-        if (!confirm(`حذف ${s.name}؟`)) return;
-        check(await db.from('sheets').delete().eq('id', id));
-        freeSheets(d);
-      }) : null),
-    h('div', { className: 'free' }, table), bar);
+    h('p', {}, button('رجوع', () => freeSheets(d))), settings, h('div', { className: 'free' }, table), bar, gear);
   const top = header(`📑 ${s.name}`, true);
   [top, page].forEach(el => el.style.setProperty('--c', d.color));
   show(top, page);
