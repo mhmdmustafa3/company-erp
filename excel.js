@@ -70,7 +70,7 @@ async function sheet(d) {
         sheet(d);
       }, 'main'), ' ', button('⬇ تصدير Excel', exportCsv)),
     h('div', { className: 'box scroll' }, h('table', { className: 'sheet' },
-      h('thead', {}, h('tr', {}, fields.map(f => h('th', { textContent: f.label })), h('th', { textContent: 'صورة الإذن' }))),
+      h('thead', {}, h('tr', {}, fields.map(f => h('th', { textContent: f.label })), h('th', { textContent: 'صورة' }))),
       body, h('tfoot', {}, totals))));
   const top = header(`📊 ${d.name}`, true);
   [top, page].forEach(el => el.style.setProperty('--c', d.color));
@@ -80,8 +80,11 @@ async function sheet(d) {
 const openWithChat = department;
 department = async d => {
   await openWithChat(d);
-  if (d.id === 'stock' || d.parent === 'stock')
-    app.querySelector('.wrap')?.prepend(h('p', {}, button('📊 شيت Excel وصور الأذونات', () => sheet(d), 'main')));
+  // يظهر في كل الأقسام: قسم له بنود يعرض سجلاته كشيت، وغيره يفتح شيتات فاضية
+  app.querySelector('.wrap')?.prepend(h('p', {}, button('📊 شيت Excel', async () => {
+    const { count } = await db.from('fields').select('*', { count: 'exact', head: true }).eq('dept_id', d.id);
+    count ? sheet(d) : freeSheets(d);
+  }, 'main')));
 };
 
 // تكبير وتصغير الصفحة باللمس
@@ -160,20 +163,43 @@ async function openSheet(d, id, focusKey) {
     (_, c) => String.fromCharCode(key.charCodeAt(0) + c) + (+key.slice(1) + r))).flat();
   const hidden = new Set(Object.entries(merges).flatMap(([k, m]) => area(k, m).slice(1)));
   let picked, pending;
-  const refresh = () => inputs.forEach(([key, el]) => { if (el !== document.activeElement) el.value = cellValue(s.cells, key); });
+  const refresh = () => inputs.forEach(([key, el]) => { if (el.readOnly) el.value = cellValue(s.cells, key); });
   const cell = key => {
     const el = h('input', {
-      ariaLabel: key,
-      onfocus: () => { picked = key; bar.classList.add('active'); el.value = s.cells[key] ?? ''; },
-      onblur: () => pending = (async () => {
-        const val = el.value;
-        if (val !== (s.cells[key] ?? '')) {
-          check(await db.rpc('set_cell', { sid: id, cell: key, val }));
-          if (val) s.cells[key] = val; else delete s.cells[key];
+      ariaLabel: key, readOnly: true,
+      onclick: () => {
+        if (!el.readOnly) return;
+        if (el.dataset.selected) {
+          el.readOnly = false;
+          el.value = s.cells[key] ?? '';
+          el.blur();
+          el.focus();
+          return;
         }
-        refresh();
-      })()
+        inputs.forEach(([, other]) => { delete other.dataset.selected; other.parentElement.classList.remove('selected-cell'); });
+        el.dataset.selected = '1';
+        el.parentElement.classList.add('selected-cell');
+        picked = key;
+        bar.classList.add('active');
+      },
+      onblur: () => {
+        if (el.readOnly) return;
+        const val = el.value;
+        // تأخير بسيط: فتح الكيبورد يعمل blur ثم focus
+        setTimeout(() => {
+          if (document.activeElement === el) return;
+          el.readOnly = true;
+          pending = (async () => {
+            if (val !== (s.cells[key] ?? '')) {
+              check(await db.rpc('set_cell', { sid: id, cell: key, val }));
+              if (val) s.cells[key] = val; else delete s.cells[key];
+            }
+            refresh();
+          })();
+        });
+      }
     });
+    inputs.push([key, el]);
     el.style.width = `${widths[key[0]] || 100}px`;
     el.style.height = `${heights[key.slice(1)] || 40}px`;
     inputs.push([key, el]);
@@ -189,6 +215,7 @@ async function openSheet(d, id, focusKey) {
         return td;
       })))));
   const save = async (name, value) => {
+    await new Promise(done => setTimeout(done, 50));
     await pending;
     check(await db.rpc('set_cell', { sid: id, cell: '_' + name, val: JSON.stringify(value) }));
     openSheet(d, id, picked);
@@ -257,19 +284,22 @@ async function openSheet(d, id, focusKey) {
       freeSheets(d);
     }) : null),
     h('h3', { textContent: '📥 لصق جدول' }), pasted, button('إضافة للشيت', addRows, 'main'));
-  const gear = button('⚙', () => { settings.hidden = !settings.hidden; if (!settings.hidden) settings.scrollIntoView(); }, 'main fab');
+  const gear = button('', () => { settings.hidden = !settings.hidden; if (!settings.hidden) settings.scrollIntoView(); }, 'main fab');
   gear.ariaLabel = 'إعدادات الشيت';
+  gear.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>';
+  const robot = button('🤖', () => aiHelper(() => openSheet(d, id)), 'main fab fab2');
+  robot.ariaLabel = 'المساعد الذكي';
   const page = h('div', { className: 'wrap' },
-    h('p', {}, button('رجوع', () => freeSheets(d))), settings, h('div', { className: 'free' }, table), bar, gear);
+    h('p', {}, button('رجوع', () => freeSheets(d))), settings, h('div', { className: 'free' }, table), bar, gear, robot);
   const top = header(`📑 ${s.name}`, true);
   [top, page].forEach(el => el.style.setProperty('--c', d.color));
   show(top, page);
   refresh();
-  inputs.find(([key]) => key === focusKey)?.[1].focus();
+  inputs.find(([key]) => key === focusKey)?.[1].click();
 }
 
 const beforeSheets = department;
 department = async d => {
   await beforeSheets(d);
-  app.querySelector('.wrap')?.prepend(h('p', {}, button('📑 الشيتات', () => freeSheets(d), 'main')));
+  app.querySelector('.wrap')?.prepend(h('p', {}, button('📑 شيتات فاضية', () => freeSheets(d), 'main')));
 };
