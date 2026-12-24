@@ -3,15 +3,26 @@ const KINDS = {
   sale: { title: 'أمر بيع', partner: 'اسم العميل', done: '🚚 تم التجهيز والصرف' },
   purchase: { title: 'أمر شراء', partner: 'اسم المورد', done: '📥 تم الاستلام' }
 };
-const SCREENS = { sales: 'sale', purchases: 'purchase', stock_sales: 'sale', stock_purchases: 'purchase' };
+const VIEWS = {
+  sales: { kind: 'sale' }, purchases: { kind: 'purchase' },
+  stock_out: { kind: 'sale', wh: true }, stock_in: { kind: 'purchase', wh: true },
+  stock_raw: { kind: 'purchase', wh: true, cat: 'raw' }, stock_finished: { kind: 'purchase', wh: true, cat: 'finished' }
+};
+const CATS = { raw: 'مواد خام', finished: 'منتج تام' };
+let purchaseCat = 'raw';
+const inCat = (o, cat) => !cat || o.order_lines.some(l => l.items.category === cat);
 const STATUS = { confirmed: '⏳ منتظر المخازن', done: '✅ تم', cancelled: '✖ ملغي' };
 const stockItems = async () => check(await db.rpc('inventory'));
 
 async function ordersView(d, page) {
-  const kind = SCREENS[d.id], k = KINDS[kind], warehouse = d.parent === 'stock';
-  const items = await stockItems();
-  const orders = check(await db.from('orders').select('*, order_lines(qty, price, items(code, name, unit))')
-    .eq('kind', kind).order('id', { ascending: false }).limit(50));
+  const view = VIEWS[d.id], kind = view.kind, k = KINDS[kind], warehouse = !!view.wh;
+  const cat = d.id === 'purchases' ? purchaseCat : view.cat;
+  const all = await stockItems();
+  const items = all.filter(i => i.category === (kind === 'sale' ? 'finished' : cat));
+  const orders = check(await db.from('orders').select('*, order_lines(qty, price, items(code, name, unit, category))')
+    .eq('kind', kind).order('id', { ascending: false }).limit(100)).filter(o => inCat(o, cat));
+  if (d.id === 'purchases') page.append(h('div', { className: 'grid' }, Object.entries(CATS).map(([key, text]) =>
+    button(`🛒 مشتريات ${text}`, () => { purchaseCat = key; department(d); }, key === cat ? 'main' : ''))));
 
   if (!warehouse) {
     const lines = [];
@@ -60,29 +71,34 @@ async function ordersView(d, page) {
   if (!orders.length) page.append(h('p', { textContent: 'لا توجد أوامر بعد' }));
 }
 
-async function itemsView(d) {
-  const items = await stockItems();
+async function itemsView(d, cat) {
+  const items = (await stockItems()).filter(i => !cat || i.category === cat);
+  const category = h('select', {}, Object.entries(CATS).map(([value, textContent]) => h('option', { value, textContent, selected: value === cat })));
   const code = h('input', { placeholder: 'كود الصنف', required: true });
   const name = h('input', { placeholder: 'اسم الصنف', required: true });
   const unit = h('input', { placeholder: 'الوحدة', value: 'قطعة', required: true });
   const min = h('input', { type: 'number', min: '0', step: 'any', placeholder: 'حد إعادة الطلب' });
   const form = h('form', { onsubmit: async e => {
     e.preventDefault();
-    check(await db.from('items').insert({ code: code.value.trim(), name: name.value.trim(), unit: unit.value, reorder_level: +min.value || 0 }));
-    itemsView(d);
-  } }, code, name, unit, min, h('button', { className: 'main', textContent: 'إضافة صنف' }));
+    check(await db.from('items').insert({ code: code.value.trim(), name: name.value.trim(), unit: unit.value, reorder_level: +min.value || 0, category: category.value }));
+    itemsView(d, cat);
+  } }, code, name, category, unit, min, h('button', { className: 'main', textContent: 'إضافة صنف' }));
   const adjust = i => button('تسوية', async () => {
     const value = Number(prompt(`الكمية المضافة لـ ${i.name} (سالب للخصم)`));
     if (!value) return;
     check(await db.rpc('adjust_stock', { p_item: i.id, p_qty: value, p_note: 'تسوية/رصيد افتتاحي' }));
-    itemsView(d);
+    itemsView(d, cat);
   });
+  const type = i => h('select', { onchange: async e => {
+    check(await db.from('items').update({ category: e.target.value }).eq('id', i.id));
+    itemsView(d, cat);
+  } }, Object.entries(CATS).map(([value, textContent]) => h('option', { value, textContent, selected: value === i.category })));
   const rows = items.map(i => [i.code, `${+i.on_hand - +i.reserved <= +i.reorder_level ? '⚠ ' : ''}${i.name}`,
-    i.on_hand, i.reserved, i.on_hand - i.reserved, i.incoming, d.id === 'stock' ? adjust(i) : '']);
+    i.on_hand, i.reserved, i.on_hand - i.reserved, i.incoming, type(i), d.id.startsWith('stock') ? adjust(i) : '']);
   const top = header('📊 الأصناف والأرصدة', true);
   const page = h('div', { className: 'wrap' }, h('p', {}, button('رجوع', () => department(d))),
     h('div', { className: 'box' }, form),
-    grid(['الكود', 'الصنف', 'الرصيد', 'محجوز', 'المتاح', 'في الطريق', ''], rows));
+    grid(['الكود', 'الصنف', 'الرصيد', 'محجوز', 'المتاح', 'في الطريق', 'النوع', ''], rows));
   [top, page].forEach(el => el.style.setProperty('--c', d.color));
   show(top, page);
 }
@@ -91,22 +107,36 @@ const departmentBeforeOrders = department;
 department = async d => {
   await departmentBeforeOrders(d);
   const page = app.querySelector('.wrap');
-  if (!page || !(SCREENS[d.id] || d.id === 'stock')) return;
-  if (SCREENS[d.id]) {
-    page.querySelectorAll(':scope > .box').forEach(el => el.remove());
-    await ordersView(d, page);
+  if (!page) return;
+  if (d.id === 'stock') // الرئيسية للمخازن: الأيقونات فقط
+    page.querySelectorAll(':scope > .box:not(.grid)').forEach(el => el.remove());
+  if (VIEWS[d.id]) {
+    // الأقسام التي ليست لها بنود لا تعرض النموذج الفارغ
+    if (!['stock_in', 'stock_out'].includes(d.id)) page.querySelectorAll(':scope > .box').forEach(el => el.remove());
+    const section = h('div');
+    page.querySelector(':scope > .box') ? page.querySelector(':scope > .box').before(section) : page.append(section);
+    await ordersView(d, section);
   }
-  if (d.id === 'stock' || d.id === 'purchases' || d.id === 'sales')
-    page.prepend(button('📊 الأصناف والأرصدة', () => itemsView(d), 'main'));
+  const cat = VIEWS[d.id]?.cat;
+  if (['stock', 'sales', 'purchases'].includes(d.id) || cat)
+    page.prepend(button('📊 الأصناف والأرصدة', () => itemsView(d, cat), 'main'));
+};
+
+// المخازن لا تعرض القسمين القديمين
+const homeBeforeOrders = home;
+home = async () => {
+  await homeBeforeOrders();
+  depts = depts.filter(d => !['stock_sales', 'stock_purchases'].includes(d.id));
 };
 
 // عدد الأوامر المنتظرة على بلاطة القسم
 const tileBeforeOrders = deptTile;
 deptTile = async d => {
   const tile = await tileBeforeOrders(d);
-  if (SCREENS[d.id]) {
-    const { count } = await db.from('orders').select('*', { count: 'exact', head: true }).eq('kind', SCREENS[d.id]).eq('status', 'confirmed');
-    tile.querySelector('b').textContent = count ?? 0;
+  const view = VIEWS[d.id];
+  if (view) {
+    const { data } = await db.from('orders').select('id, order_lines(items(category))').eq('kind', view.kind).eq('status', 'confirmed');
+    tile.querySelector('b').textContent = (data || []).filter(o => inCat(o, view.cat)).length;
   }
   return tile;
 };

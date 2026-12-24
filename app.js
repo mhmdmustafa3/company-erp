@@ -107,9 +107,9 @@ function adminPanel(d) {
   const label = h('input', { placeholder: 'اسم البند الجديد', required: true });
   const type = h('select', {}, [['text', 'نص'], ['number', 'رقم'], ['date', 'تاريخ'], ['time', 'وقت'], ['url', 'رابط']]
     .map(([value, textContent]) => h('option', { value, textContent })));
-  const current = h('div');
+  const current = h('div', { className: 'grid', hidden: true });
   db.from('fields').select().eq('dept_id', d.id).order('created_at').then(({ data }) =>
-    current.append(...(data || []).map(f => h('p', {}, button(`🗑 مسح بند: ${f.label}`, async () => {
+    current.append(...(data || []).map(f => h('p', {}, button(f.label, async () => {
       if (!confirm(`مسح البند "${f.label}" من القسم؟ بياناته لن تظهر بعدها`)) return;
       check(await db.from('fields').delete().eq('id', f.id));
       department(d);
@@ -120,6 +120,7 @@ function adminPanel(d) {
       check(await db.from('fields').insert({ dept_id: d.id, label: label.value, type: type.value }));
       department(d);
     } }, label, type, h('button', { textContent: 'إضافة بند' })),
+    h('p', {}, button('🗑 مسح بند', () => current.hidden = !current.hidden)),
     current);
 }
 
