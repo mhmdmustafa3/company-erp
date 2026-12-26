@@ -45,7 +45,7 @@ shop = async () => {
     products.length ? null : h('p', { textContent: 'المنتجات هتظهر هنا قريباً' }),
     h('div', { className: 'products' }, products.map(p => h('div', { className: 'box' }, picture(p.image),
       h('strong', { textContent: p.name }), h('p', { textContent: money(p.price) }),
-      h('input', { type: 'number', min: 0, max: 1000, placeholder: 'الكمية', value: cart.get(p.id) || '', style: 'width:100%',
+      h('input', { type: 'number', min: 0, max: 100000, placeholder: 'الكمية', value: cart.get(p.id) || '', style: 'width:100%',
         oninput: e => { +e.target.value > 0 ? cart.set(p.id, +e.target.value) : cart.delete(p.id); paint(); } })))), total);
   paint();
 };

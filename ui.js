@@ -33,18 +33,33 @@ async function markNotices() {
     if (count) tile.querySelector('.ico').append(h('span', { className: 'badge', textContent: count }));
   });
 }
-function noticeList() {
-  show(header('🔔 الإشعارات', true), h('div', { className: 'wrap' },
-    notices.length ? notices.filter(n => n.dept !== 'stock').map(n => h('div', { className: 'box' },
-      button(`${n.label}: ${n.total}`, () => { const d = depts.find(x => x.id === n.dept); d && department(d); })))
-      : h('p', { textContent: 'لا توجد إشعارات جديدة' })));
+// إشعارات القسم تظهر داخله
+async function showNotices(d) {
+  const page = app.querySelector('.wrap');
+  if (!page) return;
+  const mine = notices.filter(n => n.dept === d.id || (n.dept !== d.id && depts.find(x => x.id === n.dept)?.parent === d.id));
+  const boxes = mine.filter(n => n.dept !== 'stock').map(n => h('div', { className: 'box' },
+    n.dept === d.id ? h('strong', { textContent: `🔔 ${n.label}: ${n.total}` })
+      : button(`🔔 ${n.label}: ${n.total}`, () => department(depts.find(x => x.id === n.dept)))));
+  if (d.id === 'sales') {
+    const { data } = await db.from('store_requests').select().eq('kind', 'order').eq('status', 'new').order('id', { ascending: false });
+    boxes.push(...(data || []).map(r => h('div', { className: 'box' },
+      h('h3', { textContent: `طلب من المتجر: ${r.name}` }),
+      h('p', {}, h('a', { href: `tel:${r.phone}`, textContent: r.phone }), ` · ${r.message}`),
+      r.lines.map(l => h('p', { textContent: `${l.name} × ${l.qty}` })),
+      h('p', { textContent: `الإجمالي: ${money(r.total)}` }),
+      button('اعتماد وتحويل لأمر بيع', async () => {
+        if (!confirm('تحويل الطلب لأمر بيع للمخازن؟')) return;
+        check(await db.rpc('convert_request', { p_id: r.id }));
+        department(d);
+      }, 'main'))));
+  }
+  page.prepend(...boxes);
 }
 
 const homeBeforeUi = home;
 home = async () => {
   await homeBeforeUi();
-  app.querySelector('.wrap')?.prepend(button('🔔 الإشعارات', noticeList, 'tile'));
-  asApps();
   await markNotices();
 };
 const departmentBeforeUi = department;
@@ -55,6 +70,7 @@ department = async d => {
   const { count } = await db.from('fields').select('*', { count: 'exact', head: true }).eq('dept_id', d.id);
   if (!count) app.querySelectorAll('button').forEach(b => { if (b.textContent === 'شيت Excel') (b.closest('p') || b).remove(); });
   await markNotices();
+  await showNotices(d);
 };
 
 // حذف سطر من الشيت (للإدارة)، والخانات كلها قابلة للتعديل مباشرة
