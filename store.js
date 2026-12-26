@@ -10,7 +10,7 @@ function guestPage(title, back, ...content) {
 function storeHome() {
   const tile = (text, go) => button(text, go, 'tile');
   guestPage('🤝 أهلاً بيك', () => { location.hash = ''; authScreen(); },
-    h('div', { className: 'grid' }, tile('🏬 المتجر', shop), tile('💬 خدمة العملاء', () => contact()), tile('📒 طلباتي', track)));
+    h('div', { className: 'grid' }, tile('🛍️ المتجر', () => shop()), tile('💬 خدمة العملاء', () => contact()), tile('📒 طلباتي', track)));
   asApps();
 }
 

@@ -120,7 +120,7 @@ department = async d => {
         if (el.querySelector('h3')?.textContent !== 'إعدادات الإدارة') el.remove();
       });
     if (orderPage)
-      page.querySelectorAll(':scope > p > button').forEach(el => { if (el.textContent.startsWith('📥')) el.parentElement.remove(); });
+      page.querySelectorAll(':scope > p > button').forEach(el => { if (el.textContent.includes('لصق بيانات')) el.parentElement.remove(); });
     const section = h('div');
     page.querySelector(':scope > .box') ? page.querySelector(':scope > .box').before(section) : page.append(section);
     await ordersView(d, section);

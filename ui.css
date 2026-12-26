@@ -1,0 +1,22 @@
+:root{--bg:#0d1214;--card:#141c1e;--text:#eef4f2;--line:#2b3a3c;color-scheme:dark}
+body{background:color-mix(in srgb,var(--c) 7%,#0b1012)}
+header{background:color-mix(in srgb,var(--c) 14%,#10171a);border-radius:0;border-bottom:1px solid var(--line);box-shadow:none;color:var(--text)}
+header button{background:transparent;border-color:var(--line)} header button.out{color:#ff7b7b;border-color:#6b2f33}
+.box{background:color-mix(in srgb,var(--c) 7%,#131a1c);border:1px solid color-mix(in srgb,var(--c) 30%,#243032);box-shadow:none}
+input,select,textarea{background:transparent;border-color:color-mix(in srgb,var(--c) 30%,#2b3a3c)}
+select option{background:#141c1e}
+button.main{box-shadow:none}
+button svg,header svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;margin-inline-end:8px}
+.actions button{background:color-mix(in srgb,var(--c) 10%,#131a1c);border:1px solid color-mix(in srgb,var(--c) 35%,#243032);color:var(--text);min-height:64px}
+.actions button svg{color:color-mix(in srgb,var(--c) 55%,#fff);width:28px;height:28px}
+.actions>:last-child:nth-child(odd){grid-column:1/-1}
+.sheet td input{background:#ffffff0a}
+body.loading #app{visibility:hidden}
+body.loading::after{content:'';position:fixed;top:45%;left:calc(50% - 22px);width:44px;height:44px;border:4px solid #ffffff22;border-top-color:#10b981;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.backdrop{position:fixed;inset:0;display:grid;grid-template-columns:repeat(4,1fr);gap:22px;padding:24px;align-content:start;justify-items:center;opacity:.45;filter:blur(2px);pointer-events:none;overflow:hidden}
+.backdrop .ico{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;border:1.5px solid var(--n);color:var(--n);background:#1b202d;box-shadow:0 0 14px var(--n)}
+.backdrop svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.6}
+.auth{position:relative;background:#141c1ee8;backdrop-filter:blur(6px)}
+.products{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.products img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#0004}
