@@ -9,20 +9,21 @@ const VIEWS = {
   stock_raw: { kind: 'purchase', wh: true, cat: 'raw' }, stock_finished: { kind: 'purchase', wh: true, cat: 'finished' }
 };
 const CATS = { raw: 'مواد خام', finished: 'منتج تام' };
-let purchaseCat = 'raw';
+let purchaseCat = 'raw', saleCat = 'finished';
 const inCat = (o, cat) => !cat || o.order_lines.some(l => l.items.category === cat);
 const STATUS = { confirmed: '⏳ منتظر المخازن', done: '✅ تم', cancelled: '✖ ملغي' };
 const stockItems = async () => check(await db.rpc('inventory'));
 
 async function ordersView(d, page) {
   const view = VIEWS[d.id], kind = view.kind, k = KINDS[kind], warehouse = !!view.wh;
-  const cat = d.id === 'purchases' ? purchaseCat : view.cat;
+  const cat = d.id === 'purchases' ? purchaseCat : d.id === 'sales' ? saleCat : view.cat;
   const all = await stockItems();
-  const items = all.filter(i => (kind === 'sale' ? ['finished', 'raw_mfg'].includes(i.category) : i.category === cat));
+  const items = all.filter(i => i.category === cat);
   const orders = check(await db.from('orders').select('*, order_lines(qty, price, items(code, name, unit, category))')
     .eq('kind', kind).order('id', { ascending: false }).limit(100)).filter(o => inCat(o, cat));
-  if (d.id === 'purchases') page.append(h('div', { className: 'grid' }, Object.entries(CATS).filter(([key]) => key === 'raw' || key === 'fin_mat').map(([key, text]) =>
-    button(`🛒 مشتريات ${text}`, () => { purchaseCat = key; department(d); }, key === cat ? 'main' : ''))));
+  if (!warehouse) page.append(h('div', { className: 'actions' },
+    (kind === 'sale' ? ['finished', 'raw_mfg'] : ['raw', 'fin_mat', 'finished']).map(key =>
+      button(`${kind === 'sale' ? 'بيع' : 'شراء'} ${CATS[key]}`, () => { kind === 'sale' ? saleCat = key : purchaseCat = key; department(d); }, key === cat ? 'main' : ''))));
 
   if (!warehouse) {
     const lines = [];
@@ -59,20 +60,16 @@ async function ordersView(d, page) {
       list, h('p', {}, submit), items.length ? null : h('p', { textContent: 'سجّل الأصناف أولاً من «الأصناف والأرصدة»' })));
   }
 
-  page.append(...orders.map(o => {
-    const act = async (fn, question) => {
-      if (!confirm(question)) return;
-      check(await db.rpc(fn, { p_id: o.id }));
-      department(d);
-    };
-    return h('div', { className: 'box' },
-      h('h3', { textContent: `${k.title} #${o.id} · ${o.partner}` }),
-      h('p', { textContent: `${STATUS[o.status]} · ${new Date(o.created_at).toLocaleString('ar-EG')} ${o.note || ''}` }),
-      o.order_lines.map(l => h('p', { textContent: `${l.items.code} - ${l.items.name}: ${l.qty} ${l.items.unit}${warehouse ? '' : ` × ${l.price}`}` })),
-      o.status !== 'confirmed' ? null : warehouse
-        ? button(k.done, () => act('complete_order', `تأكيد ${k.title} #${o.id}؟ الرصيد هيتغير`), 'main')
-        : button('إلغاء الأمر', () => act('cancel_order', 'إلغاء الأمر؟')));
-  }));
+  const act = async (fn, question, id) => {
+    if (!confirm(question)) return;
+    check(await db.rpc(fn, { p_id: id }));
+    department(d);
+  };
+  if (orders.length) page.append(grid(['رقم', k.partner.replace('اسم ', ''), 'التاريخ', 'الأصناف', 'الإجمالي', 'الحالة', ''], orders.map(o => [
+    o.id, `${o.partner}${o.note ? ` (${o.note})` : ''}`, new Date(o.created_at).toLocaleDateString('ar-EG'),
+    h('div', {}, o.order_lines.map(l => h('div', { textContent: `${l.items.name} × ${l.qty} (${l.price})` }))),
+    o.order_lines.reduce((t, l) => t + l.qty * l.price, 0).toFixed(2), STATUS[o.status],
+    o.status === 'confirmed' ? button('إلغاء', () => act('cancel_order', 'إلغاء الأمر؟', o.id)) : ''])));
   if (!orders.length) page.append(h('p', { textContent: 'لا توجد أوامر بعد' }));
 }
 

@@ -32,7 +32,16 @@ async function voucher(d, dir) {
     if (error) { e.submitter.disabled = false; return alert(error.message); }
     voucher(d, dir);
   } }, item, qty, partner, h('button', { className: 'main', textContent: `حفظ ${name}` }));
+  const issues = dir === 'out' ? check(await db.from('material_issues').select('*, items(name)').eq('status', 'new').order('id'))
+    .filter(x => (x.dept_id === 'mfg_finished' ? 'fin_mat' : 'raw') === cat) : [];
   screen(d, `${dir === 'in' ? '📥' : '📤'} ${name}`, () => department(d),
+    issues.map(x => h('div', { className: 'box' }, h('h3', { textContent: `إذن صرف تصنيع #${x.id} · ${x.items.name} × ${x.qty}` }),
+      x.inputs.map(m => h('p', { textContent: `${m.name}: ${m.qty}` })),
+      button('تأكيد صرف الخامات', async () => {
+        if (!confirm('تأكيد الصرف؟ الخامات هتتخصم والمنتج هيتضاف')) return;
+        check(await db.rpc('confirm_issue', { p_id: x.id }));
+        voucher(d, dir);
+      }, 'main'))),
     orders.map(o => h('div', { className: 'box' },
       h('h3', { textContent: `${dir === 'in' ? 'أمر شراء' : 'أمر بيع'} #${o.id} · ${o.partner}` }),
       o.order_lines.map(l => h('p', { textContent: `${l.items.code} - ${l.items.name}: ${l.qty}` })),
@@ -51,7 +60,7 @@ async function requests(categories) {
   return check(await db.from('prod_requests').select('*, items(code, name, category)').order('id', { ascending: false }).limit(50))
     .filter(r => categories.includes(r.items.category));
 }
-const requestLine = r => `#${r.id} · ${r.items.name}: ${r.qty} · ${r.status === 'done' ? '✅ اتصنع' : '⏳ منتظر التصنيع'}`;
+const requestLine = r => `#${r.id} · ${r.items.name}: ${r.qty} · ${r.status === 'done' ? '📤 اتبعت للمخزن' : '⏳ منتظر التصنيع'}`;
 
 const homeBeforeWh = home;
 home = async () => {
@@ -66,14 +75,16 @@ department = async d => {
     const tiles = await Promise.all(depts.filter(x => x.parent === d.id && WH[x.id]).map(deptTile));
     screen(d, `${d.icon} ${d.name}`, null, h('div', { className: 'grid' }, tiles), fab());
     asApps();
-    return markNotices();
+    await markNotices();
+    return showNotices(d);
   }
   if (WH[d.id]) {
     const parent = depts.find(x => x.id === d.parent);
     screen(d, `${d.icon} ${d.name}`, () => department(parent),
       h('div', { className: 'actions' }, button('📊 شيت الأرصدة', () => itemsView(d), 'main'),
         button('📥 إذن استلام', () => voucher(d, 'in'), 'main'), button('📤 إذن صرف', () => voucher(d, 'out'), 'main')), fab());
-    return;
+    await markNotices();
+    return showNotices(d);
   }
   await departmentBeforeWh(d);
   const page = app.querySelector('.wrap');
@@ -113,4 +124,29 @@ itemsView = async (d, cat) => {
       .map(c => `"${c.textContent.replace(/^[=+@]/, "'$&").replaceAll('"', '""')}"`).join(',')).join('\r\n');
     h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })), download: `${d.name}.csv` }).click();
   }));
+};
+
+// المبيعات والمشتريات: الأرصدة للعرض فقط
+const itemsBeforeReadOnly = itemsView;
+itemsView = async (d, cat) => {
+  await itemsBeforeReadOnly(d, cat);
+  if (!['sales', 'purchases'].includes(d.id)) return;
+  app.querySelector('.wrap form')?.closest('.box').remove();
+  app.querySelectorAll('.wrap table tr').forEach(tr => [8, 7, 0].forEach(n => tr.cells[n]?.remove()));
+};
+
+// الشحن والسائقين: الشحنات تظهر مباشرة. التصنيع: الأيقونات فقط
+const departmentBeforeShip = department;
+department = async d => {
+  if (d.id === 'shipping' || d.id === 'drivers') {
+    await shipments(d);
+    app.querySelector('.wrap > button')?.remove();
+    app.querySelector('.wrap').append(button('💬', () => chat(d), 'main fab'));
+    await markNotices();
+    return showNotices(d);
+  }
+  await departmentBeforeShip(d);
+  if (d.id === 'products') app.querySelectorAll('.wrap > .box:not(.grid)').forEach(el => {
+    if (el.querySelector('form')) el.remove();
+  });
 };

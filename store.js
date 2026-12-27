@@ -151,7 +151,7 @@ department = async d => {
   const page = app.querySelector('.wrap');
   if (!page) return;
   if (['customers', 'sales'].includes(d.id))
-    page.prepend(button('🏪 منتجات المتجر', () => storeAdmin(d), 'main'), button('📨 طلبات العملاء', () => storeInbox(d), 'main'));
+    page.prepend(d.id === 'customers' ? button('🏪 منتجات المتجر', () => storeAdmin(d), 'main') : '', button('📨 طلبات العملاء', () => storeInbox(d), 'main'));
   const actions = [...page.children].filter(el => el.matches('button.main:not(.fab)') || (el.tagName === 'P' && el.querySelector(':scope > button.main:only-child')));
   if (actions.length > 1) {
     const box = h('div', { className: 'actions' });

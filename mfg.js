@@ -53,6 +53,7 @@ department = async d => {
     run.disabled = true;
     const { error } = await db.rpc('produce', { p_dept: d.id, p_item: +output.value, p_qty: qty, p_inputs: inputs });
     if (error) { run.disabled = false; return alert(error.message); }
+    alert('اتبعت إذن صرف للمخزن، والمنتج يتضاف بعد تأكيد الصرف');
     department(d);
   }, 'main');
 

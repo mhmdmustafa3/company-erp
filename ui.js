@@ -29,7 +29,7 @@ async function markNotices() {
     tile.querySelector('.badge')?.remove();
     const label = tile.querySelector('.lbl').textContent;
     const dept = depts.find(d => d.name.replace('مخازن: ', '') === label);
-    const count = notices.filter(n => n.dept === dept?.id).reduce((t, n) => t + n.total, 0);
+    const count = notices.filter(n => dept && (n.dept === dept.id || depts.find(x => x.id === n.dept)?.parent === dept.id)).reduce((t, n) => t + n.total, 0);
     if (count) tile.querySelector('.ico').append(h('span', { className: 'badge', textContent: count }));
   });
 }
