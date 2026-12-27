@@ -18,10 +18,10 @@ async function ordersView(d, page) {
   const view = VIEWS[d.id], kind = view.kind, k = KINDS[kind], warehouse = !!view.wh;
   const cat = d.id === 'purchases' ? purchaseCat : view.cat;
   const all = await stockItems();
-  const items = all.filter(i => i.category === (kind === 'sale' ? 'finished' : cat));
+  const items = all.filter(i => (kind === 'sale' ? ['finished', 'raw_mfg'].includes(i.category) : i.category === cat));
   const orders = check(await db.from('orders').select('*, order_lines(qty, price, items(code, name, unit, category))')
     .eq('kind', kind).order('id', { ascending: false }).limit(100)).filter(o => inCat(o, cat));
-  if (d.id === 'purchases') page.append(h('div', { className: 'grid' }, Object.entries(CATS).map(([key, text]) =>
+  if (d.id === 'purchases') page.append(h('div', { className: 'grid' }, Object.entries(CATS).filter(([key]) => key === 'raw' || key === 'fin_mat').map(([key, text]) =>
     button(`🛒 مشتريات ${text}`, () => { purchaseCat = key; department(d); }, key === cat ? 'main' : ''))));
 
   if (!warehouse) {
@@ -40,7 +40,9 @@ async function ordersView(d, page) {
       h('strong', { textContent: `الإجمالي: ${lines.reduce((t, l) => t + l.qty * l.price, 0).toFixed(2)}` }));
     const addLine = () => {
       if (!item.value || !(+qty.value > 0)) return alert('اختار الصنف والكمية');
-      lines.push({ item_id: +item.value, name: item.selectedOptions[0].textContent, qty: +qty.value, price: +price.value || 0 });
+      const category = items.find(i => i.id === +item.value).category;
+      if (lines.some(l => l.category !== category)) return alert('اعمل أمر منفصل لكل مخزن');
+      lines.push({ category, item_id: +item.value, name: item.selectedOptions[0].textContent, qty: +qty.value, price: +price.value || 0 });
       qty.value = price.value = '';
       paint();
     };

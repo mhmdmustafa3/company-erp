@@ -1,5 +1,5 @@
 // التصنيع بقائمة مكونات ثابتة (BOM)
-const MFG = { mfg_finished: 'finished', mfg_raw: 'raw' };
+const MFG = { mfg_finished: 'finished', mfg_raw: 'raw_mfg' };
 const round = n => Math.round(n * 1e6) / 1e6;
 const departmentBeforeMfg = department;
 department = async d => {
@@ -14,7 +14,7 @@ department = async d => {
   const option = i => h('option', { value: i.id, textContent: `${i.code} - ${i.name} (رصيد ${i.on_hand})` });
   const output = h('select', {}, items.filter(i => i.category === MFG[d.id]).map(option));
   const made = h('input', { type: 'number', min: '0.001', step: 'any', placeholder: 'الكمية المطلوب تصنيعها' });
-  const material = h('select', {}, items.filter(i => i.category === 'raw').map(option));
+  const material = h('select', {}, items.filter(i => i.category === (d.id === 'mfg_finished' ? 'fin_mat' : 'raw')).map(option));
   const per = h('input', { type: 'number', min: '0.000001', step: 'any', placeholder: 'الكمية للوحدة الواحدة' });
   const list = h('div');
   const recipe = () => boms.filter(b => b.product_id === +output.value);
