@@ -5,7 +5,7 @@ let user, isAdmin, depts = [], mine = new Set();
 // إنشاء العناصر بأمان: النصوص لا تُفسَّر كـ HTML
 function h(tag, props = {}, ...kids) {
   const el = Object.assign(document.createElement(tag), props);
-  el.append(...kids.flat().filter(k => k != null));
+  el.append(...kids.flat(Infinity).filter(k => k != null));
   return el;
 }
 const show = (...nodes) => app.replaceChildren(...nodes);

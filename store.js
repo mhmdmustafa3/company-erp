@@ -1,4 +1,20 @@
 // دخول العملاء: المتجر وخدمة العملاء، وإدارتهم من داخل النظام
+// كل جهاز يحتفظ بطلباته وبيانات صاحبه وما قرأه من ردود
+const local = (key, value) => {
+  try {
+    if (value === undefined) return JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+  return null;
+};
+const replyKey = r => `${r.created_at}|${r.reply}`;
+async function newReplies() {
+  const tokens = savedTokens();
+  if (!tokens.length) return 0;
+  const { data } = await db.rpc('store_track', { p_tokens: tokens });
+  const seen = local('seen') || [];
+  return (data || []).filter(r => r.reply && !seen.includes(replyKey(r))).length;
+}
 const money = n => `${(+n).toFixed(2)} ج.م`;
 const savedTokens = () => { try { return JSON.parse(localStorage.getItem('requests')) || []; } catch { return []; } };
 const cart = new Map();
@@ -7,11 +23,20 @@ function guestPage(title, back, ...content) {
   const top = h('header', {}, h('strong', { textContent: title }), back ? button('رجوع', back) : null);
   show(top, h('div', { className: 'wrap' }, content));
 }
-function storeHome() {
+async function storeHome() {
   const tile = (text, go) => button(text, go, 'tile');
   guestPage('🤝 أهلاً بيك', () => { location.hash = ''; authScreen(); },
     h('div', { className: 'grid' }, tile('🛍️ المتجر', () => shop()), tile('💬 خدمة العملاء', () => contact()), tile('📒 طلباتي', track)));
   asApps();
+  const mine = [...app.querySelectorAll('.tile')].at(-1);
+  const check = async () => {
+    if (!mine.isConnected) return clearInterval(timer);
+    const count = await newReplies();
+    mine.querySelector('.badge')?.remove();
+    if (count) mine.querySelector('.ico').append(h('span', { className: 'badge', textContent: count }));
+  };
+  const timer = setInterval(check, 20000);
+  await check();
 }
 
 // بيانات العميل وإرسال الطلب
@@ -20,6 +45,9 @@ function contact(lines) {
   const phone = h('input', { type: 'tel', placeholder: 'رقم الموبايل', required: true });
   const message = h('textarea', { rows: 4, maxLength: 1000, required: !lines, placeholder: lines ? 'العنوان وأي ملاحظات' : 'اكتب استفسارك أو شكوتك' });
   const send = h('button', { className: 'main', textContent: lines ? 'تأكيد الطلب' : 'إرسال' });
+  const me = local('me') || {};
+  name.value = me.name || '';
+  phone.value = me.phone || '';
   guestPage(lines ? '🧾 إتمام الطلب' : '💬 خدمة العملاء', lines ? shop : storeHome,
     h('div', { className: 'box' }, h('form', { onsubmit: async e => {
       e.preventDefault();
@@ -28,6 +56,7 @@ function contact(lines) {
         p_phone: latin(phone.value), p_message: message.value, p_lines: lines || [] });
       if (error) { send.disabled = false; return alert(error.message); }
       try { localStorage.setItem('requests', JSON.stringify([data, ...savedTokens()].slice(0, 30))); } catch {}
+      local('me', { name: name.value, phone: phone.value });
       if (lines) cart.clear();
       alert('وصلنا طلبك، وهنتواصل معاك');
       track();
@@ -67,6 +96,13 @@ async function track() {
   guestPage('📒 طلباتي', storeHome, list.length ? list.map(r => h('div', { className: 'box' }, requestCard(r),
     r.reply ? h('p', {}, h('strong', { textContent: `رد الشركة: ${r.reply}` })) : null))
     : h('p', { textContent: 'لا توجد طلبات على هذا الجهاز' }));
+  local('seen', list.filter(r => r.reply).map(replyKey));
+  // تحديث تلقائي عند وصول رد جديد
+  const page = app.querySelector('.wrap');
+  const timer = setInterval(async () => {
+    if (!page.isConnected) return clearInterval(timer);
+    if (await newReplies()) { clearInterval(timer); track(); }
+  }, 20000);
 }
 
 const authBeforeStore = authScreen;
@@ -99,7 +135,12 @@ async function storeInbox(d) {
         storeInbox(d);
       };
       return h('div', { className: 'box' }, h('p', {}, `${r.name} · `, h('a', { href: `tel:${r.phone}`, textContent: r.phone })),
-        requestCard(r), reply, button('حفظ الرد', save(r.status)), ' ', button('✅ تم', save('done')));
+        requestCard(r), reply, button('حفظ الرد', save(r.status)), ' ', button('✅ تم', save('done')), ' ', button('📲 إرسال واتساب', () => {
+        if (!reply.value.trim()) return alert('اكتب الرد أولاً');
+        const number = latin(r.phone).replace(/\D/g, '').replace(/^0(?=1)/, '20');
+        window.open(`https://wa.me/${number}?text=${encodeURIComponent(reply.value)}`, '_blank', 'noopener');
+        save(r.status)();
+      }, 'main'));
     })));
 }
 
