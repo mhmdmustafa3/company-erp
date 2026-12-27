@@ -32,16 +32,22 @@ async function voucher(d, dir) {
     if (error) { e.submitter.disabled = false; return alert(error.message); }
     voucher(d, dir);
   } }, item, qty, partner, h('button', { className: 'main', textContent: `حفظ ${name}` }));
-  const issues = dir === 'out' ? check(await db.from('material_issues').select('*, items(name)').eq('status', 'new').order('id'))
+  const issues = dir === 'out' ? check(await db.from('material_issues').select('*, items(name)').order('id', { ascending: false }).limit(100))
     .filter(x => (x.dept_id === 'mfg_finished' ? 'fin_mat' : 'raw') === cat) : [];
   screen(d, `${dir === 'in' ? '📥' : '📤'} ${name}`, () => department(d),
-    issues.map(x => h('div', { className: 'box' }, h('h3', { textContent: `إذن صرف تصنيع #${x.id} · ${x.items.name} × ${x.qty}` }),
+    issues.filter(x => x.status === 'new').map(x => h('div', { className: 'box' }, h('h3', { textContent: `إذن صرف تصنيع #${x.id} · ${x.items.name} × ${x.qty}` }),
       x.inputs.map(m => h('p', { textContent: `${m.name}: ${m.qty}` })),
       button('تأكيد صرف الخامات', async () => {
         if (!confirm('تأكيد الصرف؟ الخامات هتتخصم والمنتج هيتضاف')) return;
         check(await db.rpc('confirm_issue', { p_id: x.id }));
         voucher(d, dir);
-      }, 'main'))),
+      }, 'main'), ' ', button('إلغاء الإذن', async () => {
+        if (!confirm('إلغاء إذن الصرف؟')) return;
+        check(await db.rpc('cancel_issue', { p_id: x.id }));
+        voucher(d, dir);
+      }))),
+    issues.length ? [h('h3', { textContent: 'سجل أذونات صرف التصنيع' }),
+      grid(['رقم', 'المنتج', 'الكمية', 'الخامات', 'الحالة'], issues.map(x => [x.id, x.items.name, x.qty, materials(x), ISSUE[x.status]]))] : null,
     orders.map(o => h('div', { className: 'box' },
       h('h3', { textContent: `${dir === 'in' ? 'أمر شراء' : 'أمر بيع'} #${o.id} · ${o.partner}` }),
       o.order_lines.map(l => h('p', { textContent: `${l.items.code} - ${l.items.name}: ${l.qty}` })),
@@ -57,10 +63,11 @@ async function voucher(d, dir) {
 
 // طلبات الإنتاج: يطلبها الإنتاج وينفذها التصنيع
 async function requests(categories) {
-  return check(await db.from('prod_requests').select('*, items(code, name, category)').order('id', { ascending: false }).limit(50))
+  return check(await db.from('prod_requests').select('*, items(code, name, category), material_issues(status)').order('id', { ascending: false }).limit(50))
     .filter(r => categories.includes(r.items.category));
 }
-const requestLine = r => `#${r.id} · ${r.items.name}: ${r.qty} · ${r.status === 'done' ? '📤 اتبعت للمخزن' : '⏳ منتظر التصنيع'}`;
+const requestState = r => r.status === 'new' ? '⏳ منتظر التصنيع' : ISSUE[r.material_issues.at(-1)?.status] || '📤 اتبعت للمخزن';
+const requestLine = r => `#${r.id} · ${r.items.name}: ${r.qty} · ${requestState(r)}`;
 
 const homeBeforeWh = home;
 home = async () => {
@@ -99,7 +106,8 @@ department = async d => {
       check(await db.from('prod_requests').insert({ item_id: +item.value, qty: +qty.value }));
       department(d);
     } }, item, qty, h('button', { className: 'main', textContent: 'إرسال للتصنيع' })),
-      list.map(r => h('p', { textContent: requestLine(r) }))));
+      grid(['رقم', 'المنتج', 'الكمية', 'التاريخ', 'الحالة'], list.map(r =>
+        [r.id, r.items.name, r.qty, new Date(r.created_at).toLocaleDateString('ar-EG'), requestState(r)]))));
   }
   if (MFG[d.id]) {
     const list = (await requests([MFG[d.id]])).filter(r => r.status === 'new');

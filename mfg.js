@@ -1,5 +1,7 @@
 // التصنيع بقائمة مكونات ثابتة (BOM)
 const MFG = { mfg_finished: 'finished', mfg_raw: 'raw_mfg' };
+const ISSUE = { new: '⏳ منتظر صرف المخزن', done: '✅ تم الصرف والتصنيع', cancelled: '✖ ملغي' };
+const materials = x => x.inputs.map(m => `${m.name.split(' (')[0]} × ${m.qty}`).join('، ');
 const round = n => Math.round(n * 1e6) / 1e6;
 const departmentBeforeMfg = department;
 department = async d => {
@@ -9,7 +11,7 @@ department = async d => {
   page.querySelectorAll(':scope > .box').forEach(el => el.remove());
   const items = check(await db.rpc('inventory'));
   const boms = check(await db.from('boms').select());
-  const log = check(await db.from('productions').select('*, items(name, unit)').eq('dept_id', d.id).order('id', { ascending: false }).limit(30));
+  const log = check(await db.from('material_issues').select('*, items(name, unit)').eq('dept_id', d.id).order('id', { ascending: false }).limit(30));
   const byId = id => items.find(i => i.id === id);
   const option = i => h('option', { value: i.id, textContent: `${i.code} - ${i.name} (رصيد ${i.on_hand})` });
   const output = h('select', {}, items.filter(i => i.category === MFG[d.id]).map(option));
@@ -62,8 +64,8 @@ department = async d => {
       h('form', { onsubmit: e => e.preventDefault() }, output, made), list, run),
     h('div', { className: 'box' }, h('h3', { textContent: 'مكونات المنتج المختار' }),
       h('form', { onsubmit: e => e.preventDefault() }, material, per, button('💾 حفظ المكوّن', save))),
-    ...log.map(p => h('div', { className: 'box' },
-      h('strong', { textContent: `#${p.id} · ${p.items.name}: ${p.qty} ${p.items.unit}` }),
-      h('p', { textContent: `${new Date(p.created_at).toLocaleString('ar-EG')} · ${p.inputs.map(m => `${m.name.split(' (')[0]} ${m.qty}`).join('، ')}` }))));
+    h('h3', { textContent: 'سجل أوامر التصنيع' }),
+    grid(['رقم', 'المنتج', 'الكمية', 'الخامات', 'التاريخ', 'الحالة'], log.map(x =>
+      [x.id, x.items.name, `${x.qty} ${x.items.unit}`, materials(x), new Date(x.created_at).toLocaleDateString('ar-EG'), ISSUE[x.status]])));
   paint();
 };
