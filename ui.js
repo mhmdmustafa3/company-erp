@@ -42,7 +42,7 @@ async function showNotices(d) {
     n.dept === d.id ? h('strong', { textContent: `🔔 ${n.label}: ${n.total}` })
       : button(`🔔 ${n.label}: ${n.total}`, () => department(depts.find(x => x.id === n.dept)))));
   if (d.id === 'sales') {
-    const { data } = await db.from('store_requests').select().eq('kind', 'order').eq('status', 'new').order('id', { ascending: false });
+    const { data } = await db.from('store_requests').select().eq('kind', 'order').is('order_id', null).order('id', { ascending: false });
     boxes.push(...(data || []).map(r => h('div', { className: 'box' },
       h('h3', { textContent: `طلب من المتجر: ${r.name}` }),
       h('p', {}, h('a', { href: `tel:${r.phone}`, textContent: r.phone }), ` · ${r.message}`),

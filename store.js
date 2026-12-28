@@ -135,7 +135,14 @@ async function storeInbox(d) {
         storeInbox(d);
       };
       return h('div', { className: 'box' }, h('p', {}, `${r.name} · `, h('a', { href: `tel:${r.phone}`, textContent: r.phone })),
-        requestCard(r), reply, button('حفظ الرد', save(r.status)), ' ', button('✅ تم', save('done')), ' ', button('📲 إرسال واتساب', () => {
+        requestCard(r),
+        r.kind !== 'order' ? null : r.order_id ? h('p', {}, h('strong', { textContent: `📤 راح للمخازن: أمر بيع #${r.order_id}` }))
+          : h('p', {}, button('✅ تأكيد الشراء وإرسال للمخازن', async () => {
+            if (!confirm('تأكيد الشراء وإرسال إذن للمخازن؟')) return;
+            check(await db.rpc('convert_request', { p_id: r.id }));
+            storeInbox(d);
+          }, 'main')),
+        reply, button('حفظ الرد', save(r.status)), ' ', button('✅ تم', save('done')), ' ', button('📲 إرسال واتساب', () => {
         if (!reply.value.trim()) return alert('اكتب الرد أولاً');
         const number = latin(r.phone).replace(/\D/g, '').replace(/^0(?=1)/, '20');
         window.open(`https://wa.me/${number}?text=${encodeURIComponent(reply.value)}`, '_blank', 'noopener');
