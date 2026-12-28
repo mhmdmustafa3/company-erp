@@ -10,7 +10,9 @@ async function shipments(d) {
   const card = s => {
     const driver = h('input', { placeholder: 'اسم السائق', value: s.driver || '' });
     const vehicle = h('input', { placeholder: 'رقم العربية', value: s.vehicle || '' });
-    const photo = h('input', { type: 'file', accept: 'image/*', style: 'width:100%' });
+    const photo = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
+    const camera = button('📷 فتح الكاميرا وتصوير العربية', () => photo.click());
+    photo.onchange = () => { if (photo.files[0]) camera.textContent = '✅ تم التصوير (اضغط لإعادة التصوير)'; };
     const receiver = h('input', { placeholder: 'اسم المستلم' });
     const move = async (status, extra = {}) => {
       const { error } = await db.rpc('ship_update', { p_id: s.id, p_status: status, p_driver: driver.value, p_vehicle: vehicle.value,
@@ -31,7 +33,7 @@ async function shipments(d) {
     };
     return h('div', { className: 'box' }, h('h3', { textContent: `أمر بيع #${s.order_id} · ${s.partner}` }),
       h('p', { textContent: `${SHIP[s.status]} · ${s.items}` }),
-      s.status === 'ready' ? [driver, vehicle, h('p', { textContent: '📷 صورة العربية بالشحنة' }), photo, button('خرجت للتوصيل', leave, 'main')]
+      s.status === 'ready' ? [driver, vehicle, camera, photo, button('خرجت للتوصيل', leave, 'main')]
         : [h('p', { textContent: `السائق: ${s.driver} · العربية: ${s.vehicle || '—'}` }), view(s.photo), receiver, button('✅ تم توصيل الشحنة', deliver, 'main')]);
   };
   show(header('🚚 الشحنات', true), h('div', { className: 'wrap' }, button('رجوع', () => department(d)),

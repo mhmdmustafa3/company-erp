@@ -41,13 +41,6 @@ async function checkMessages() {
     tile.querySelector('.badge')?.remove();
     if (unread) tile.querySelector('.ico').append(h('span', { className: 'badge', textContent: unread }));
   }
-  if (unread > lastUnread && !app.querySelector('.msgs')) {
-    const from = list.find(p => p.unread);
-    const toast = button(`💬 رسالة جديدة من ${from.name}`, () => { toast.remove(); dm({ id: from.id, name: from.name }); }, 'toast');
-    document.body.append(toast);
-    navigator.vibrate?.(200);
-    setTimeout(() => toast.remove(), 8000);
-  }
   lastUnread = unread;
 }
 setInterval(checkMessages, 15000);
