@@ -2,7 +2,7 @@
 Object.assign(CATS, { finished: 'منتج تام', fin_mat: 'مواد تصنيع المنتج التام', raw: 'مواد خام', raw_mfg: 'منتج تصنيع مواد خام' });
 const WH = { stock_finished: 'finished', stock_fin_mat: 'fin_mat', stock_raw: 'raw', stock_raw_mfg: 'raw_mfg' };
 for (const [id, cat] of Object.entries(WH)) VIEWS[id] = { kind: 'purchase', wh: true, cat };
-const OLD = ['stock_in', 'stock_out', 'stock_check', 'item_codes', 'stock_sales', 'stock_purchases'];
+const OLD = ['stock_in', 'stock_out', 'stock_check', 'item_codes', 'stock_sales', 'stock_purchases', 'drivers'];
 
 function screen(d, title, back, ...content) {
   const top = header(title, true);

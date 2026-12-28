@@ -1,6 +1,6 @@
 // التصنيع بقائمة مكونات ثابتة (BOM)
 const MFG = { mfg_finished: 'finished', mfg_raw: 'raw_mfg' };
-const ISSUE = { new: '⏳ منتظر صرف المخزن', done: '✅ تم الصرف والتصنيع', cancelled: '✖ ملغي' };
+const ISSUE = { new: '⏳ منتظر صرف المخزن', done: '✅ اتصرف واتصنع', cancelled: '✖ ملغي' };
 const materials = x => x.inputs.map(m => `${m.name.split(' (')[0]} × ${m.qty}`).join('، ');
 const round = n => Math.round(n * 1e6) / 1e6;
 const departmentBeforeMfg = department;
