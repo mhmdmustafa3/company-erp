@@ -87,7 +87,7 @@ async function payroll(d, month = today().slice(0, 7), uid) {
       check(await db.storage.from('hrfiles').upload(path, await shrink(photoFile.files[0]), { contentType: 'image/jpeg' }));
     }
     check(await db.rpc('hr_save', { p_uid: person.id, p_name: name.value, p_job: job.value, p_salary: +salary.value || 0, p_photo: path }));
-    check(await db.from('payroll').upsert({ user_id: person.id, month: first, auto: auto.checked, ...values() }));
+    check(await db.from('payroll').upsert({ user_id: person.id, month: first, auto: auto.checked, ...values(), net: salaryOf(+salary.value || 0, values()).net }));
     alert('تم الحفظ');
     payroll(d, month, person.id);
   }, 'main');
