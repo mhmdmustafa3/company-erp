@@ -22,7 +22,7 @@ people = async () => {
 const dmBefore = dm;
 dm = p => {
   dmBefore(p);
-  const read = () => db.rpc('dm_read', { p_other: p.id });
+  const read = async () => { await db.rpc('dm_read', { p_other: p.id }); lastUnread = 0; };
   read();
   setTimeout(() => {
     const list = app.querySelector('.msgs');
@@ -33,7 +33,7 @@ dm = p => {
 // تنبيه برسالة جديدة في أي صفحة
 let lastUnread = 0;
 async function checkMessages() {
-  if (!user) return;
+  if (!user || document.hidden) return;
   const list = await dmList();
   const unread = list.reduce((t, p) => t + p.unread, 0);
   const tile = [...app.querySelectorAll('.tile.app')].find(t => t.querySelector('.lbl').textContent === 'محادثة خاصة');

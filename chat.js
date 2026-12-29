@@ -88,10 +88,11 @@ async function openChat({ title, color, back, table, bucket, folder, match, row,
       const map = /^https:\/\/maps\.google\.com\/\?q=[-\d.,]+$/.test(m.body || '');
       const el = h('div', { className: m.user_id === user.id ? 'msg me' : 'msg' },
         h('small', {}, label(m), ` · ${when}`),
-        map ? h('a', { href: m.body, target: '_blank', rel: 'noopener', textContent: '📍 عرض الموقع على الخريطة' }) : m.body);
+        map ? h('a', { href: m.body, target: '_blank', rel: 'noopener', textContent: '📍 عرض الموقع على الخريطة' })
+          : /^https:\/\/meet\.jit\.si\/erp-[\w-]+(#[\w.=]+)?$/.test(m.body || '') ? h('a', { href: m.body, target: '_blank', rel: 'noopener', textContent: '📞 انضم للمكالمة' }) : m.body);
       if (m.voice) el.append(h('audio', { controls: true, src: await signed(m.voice) }));
       if (m.image) el.append(h('img', { src: await signed(m.image), alt: 'صورة' }));
-      if (isAdmin && table === 'messages') el.append(button('حذف', async () => {
+      if (m.user_id === user.id || (isAdmin && table === 'messages')) el.append(button('حذف', async () => {
         if (!confirm('تحذف الرسالة؟')) return;
         check(await db.from(table).delete().eq('id', m.id));
         el.remove();
@@ -163,7 +164,9 @@ department = async d => {
   await openDepartment(d);
   const icon = button('💬', () => chat(d), 'main fab');
   icon.ariaLabel = 'شات القسم';
-  app.querySelector('.wrap')?.append(icon);
+  const robot = button('🤖', () => aiHelper(() => department(d)), 'main fab fab2');
+  robot.ariaLabel = 'المساعد الذكي';
+  app.querySelector('.wrap')?.append(icon, robot);
 };
 const homeBeforeChat = home;
 home = async () => {
