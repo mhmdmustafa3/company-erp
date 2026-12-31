@@ -10,7 +10,7 @@ authScreen = () => {
     const { error } = await db.auth.signInWithPassword({ email, password: password.value });
     if (error) alert('الكود أو الباسورد غير صحيح');
   } }, code, password, h('button', { className: 'main', textContent: 'دخول' }));
-  show(h('div', { className: 'box auth' }, h('h1', { textContent: 'نظام إدارة الشركة' }), form));
+  show(h('div', { className: 'box auth' }, h('h1', { textContent: 'مرحباً بك في شركة taqnor' }), form));
 };
 
 async function staff(created) {

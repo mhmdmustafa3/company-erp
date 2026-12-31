@@ -20,7 +20,7 @@ async function ordersView(d, page) {
   const all = await stockItems();
   const items = all.filter(i => i.category === cat);
   const orders = check(await db.from('orders').select('*, order_lines(qty, price, items(code, name, unit, category))')
-    .eq('kind', kind).order('id', { ascending: false }).limit(100)).filter(o => inCat(o, cat));
+    .eq('kind', kind).eq('hidden', false).order('id', { ascending: false }).limit(100)).filter(o => inCat(o, cat));
   if (!warehouse) page.append(h('div', { className: 'actions' },
     (kind === 'sale' ? ['finished', 'raw_mfg'] : ['raw', 'fin_mat', 'finished']).map(key =>
       button(`${kind === 'sale' ? 'بيع' : 'شراء'} ${CATS[key]}`, () => { kind === 'sale' ? saleCat = key : purchaseCat = key; department(d); }, key === cat ? 'main' : ''))));
