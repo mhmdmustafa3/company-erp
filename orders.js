@@ -78,7 +78,7 @@ async function itemsView(d, cat) {
   const category = h('select', {}, Object.entries(CATS).map(([value, textContent]) => h('option', { value, textContent, selected: value === cat })));
   const code = h('input', { placeholder: 'كود الصنف', required: true });
   const name = h('input', { placeholder: 'اسم الصنف', required: true });
-  const unit = h('input', { placeholder: 'الوحدة', value: 'قطعة', required: true });
+  const unit = h('select', { ariaLabel: 'وحدة القياس' }, ['قطعة', 'متر', 'كيلو', 'طن', 'لتر', 'علبة', 'كرتونة', 'لفة', 'لوح'].map(u => h('option', { value: u, textContent: `وحدة القياس: ${u}` })));
   const min = h('input', { type: 'number', min: '0', step: 'any', placeholder: 'حد إعادة الطلب' });
   const form = h('form', { onsubmit: async e => {
     e.preventDefault();

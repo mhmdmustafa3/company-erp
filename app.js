@@ -36,7 +36,7 @@ function authScreen() {
 
 function header(title, back) {
   return h('header', {}, h('strong', { textContent: title }),
-    h('div', {}, back ? button('كل الأقسام', home) : null, ' ', button('خروج', () => db.auth.signOut())));
+    h('div', {}, back ? button('القائمة الرئيسية', home) : null, ' ', button('خروج', () => db.auth.signOut())));
 }
 
 async function home() {

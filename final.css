@@ -1,0 +1,19 @@
+.actions > button, .actions > p > button { border:0 !important; color:#fff !important; background:linear-gradient(135deg,#2563eb,#1e3a8a) !important; }
+.actions > :nth-child(5n+2), .actions > :nth-child(5n+2) > button { background:linear-gradient(135deg,#059669,#064e3b) !important; }
+.actions > :nth-child(5n+3), .actions > :nth-child(5n+3) > button { background:linear-gradient(135deg,#d97706,#7c2d12) !important; }
+.actions > :nth-child(5n+4), .actions > :nth-child(5n+4) > button { background:linear-gradient(135deg,#db2777,#831843) !important; }
+.actions > :nth-child(5n), .actions > :nth-child(5n) > button { background:linear-gradient(135deg,#7c3aed,#3b0764) !important; }
+.actions button svg { color:#fff !important; }
+.box { border-top:4px solid var(--c); }
+.wrap input, .wrap select, .wrap textarea { background:color-mix(in srgb,var(--c) 12%,#0f1626); }
+.cam { display:block; width:100%; border:2px dashed var(--c); }
+.actions button { position:relative; }
+.flag { position:absolute; top:-8px; left:-8px; min-width:26px; line-height:26px; border-radius:13px; background:#f59e0b; color:#111; font-weight:800; animation:pulse 1s infinite alternate; }
+@keyframes pulse { to { transform:scale(1.2); } }
+header .refresh, header .back { width:44px; height:44px; padding:0 !important; border-radius:50% !important; border:0 !important; color:#fff; display:inline-grid; place-items:center; vertical-align:middle; }
+header .refresh { background:linear-gradient(135deg,#06b6d4,#7c3aed) !important; }
+header .back { background:linear-gradient(135deg,#f59e0b,#db2777) !important; font-size:1.3rem; }
+header .refresh svg { transition:transform .6s; } header .refresh:active svg { transform:rotate(360deg); }
+body.loading #app { visibility:visible !important; opacity:.4; pointer-events:none; }
+body.custom, body.custom:has(.wrap > .tile.app), body.custom:has(.backdrop) { background:var(--wall) center/cover fixed !important; }
+.swatches { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } .swatches button { height:80px; }
