@@ -1,7 +1,7 @@
 // زر تحديث البيانات في كل صفحة
 let reload = null, depth = 0;
 for (const name of ['home', 'department', 'payroll', 'shipments', 'voucher', 'itemsView', 'people', 'chat', 'dm', 'storeAdmin', 'storeInbox',
-  'accountingModule', 'freeSheets', 'openSheet', 'sheet', 'hrBoard', 'myFile', 'staff', 'docsList', 'employeeDocs']) {
+  'accountingModule', 'freeSheets', 'openSheet', 'sheet', 'hrBoard', 'myFile', 'staff', 'docsList', 'analytics', 'employeeDocs']) {
   const render = window[name];
   if (typeof render !== 'function') continue;
   window[name] = async (...args) => {

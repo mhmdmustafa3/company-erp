@@ -1,0 +1,36 @@
+/* الشكل العام للنظام */
+body { background:radial-gradient(circle at 100% 0, color-mix(in srgb,var(--c) 35%,transparent), transparent 45%), radial-gradient(circle at 0 100%, #7c3aed30, transparent 45%), #0a0f1c; background-attachment:fixed; }
+.app .ico, .backdrop .ico { border-radius:50% !important; color:#fff; border:3px solid #ececf2; background:linear-gradient(135deg, var(--n), color-mix(in srgb,var(--n) 35%,#5a14c8)); box-shadow:0 6px 14px #0009, inset 0 2px 6px #ffffff55; }
+.app .lbl { color:#fff; font-weight:800; text-shadow:0 2px 4px #000; }
+header { background:linear-gradient(120deg, color-mix(in srgb,var(--c) 55%,#0a0f1c), #1a1440); }
+.box { background:linear-gradient(160deg, color-mix(in srgb,var(--c) 16%,#121a2b), #101624); }
+/* شريط عائم في لوحة التحكم */
+body:has(.wrap.grid > .tile.app) header { position:fixed; top:8px; left:8px; right:auto; width:auto; padding:6px; border:1px solid #ffffff33; border-radius:40px; background:#0b1020b8; backdrop-filter:blur(12px); transition:transform .25s; }
+body:has(.wrap.grid > .tile.app) header strong { display:none; }
+body:has(.wrap.grid > .tile.app) header button { border-radius:30px; padding:6px 12px; }
+body:has(.wrap.grid > .tile.app) .wrap { padding-top:78px; }
+body.down header { transform:translateY(-140%); }
+/* جداول ملونة */
+table th { background:linear-gradient(135deg, var(--c), color-mix(in srgb,var(--c) 45%,#4c1d95)); color:#fff !important; filter:none; }
+table tbody tr:nth-child(odd) { background:color-mix(in srgb,var(--c) 9%,transparent); }
+table tbody tr:nth-child(even) { background:color-mix(in srgb,var(--c) 22%,transparent); }
+table td:first-child { border-inline-start:4px solid var(--c); font-weight:800; }
+/* المحادثات */
+.chatx { background:radial-gradient(circle at 15% 15%,#6d28d955,transparent 40%), radial-gradient(circle at 85% 80%,#0ea5e955,transparent 45%), #0b1020; }
+.chatx .top { background:linear-gradient(120deg,#4c1d95,#0e7490); color:#fff; }
+.chatx form.bar, .chatx .bar2 { background:#111a33; }
+.bub { background:linear-gradient(135deg,#334155,#1e293b); }
+.bub.me { background:linear-gradient(135deg,#7c3aed,#0891b2); }
+.chat-row { display:flex !important; gap:12px; align-items:center; border:0; border-radius:18px; background:linear-gradient(120deg,#1e1b4b,#0f2f3d); }
+.chat-row .avatar { flex:none; width:48px; height:48px; border-radius:50%; display:grid; place-items:center; font-weight:800; color:#fff; font-size:1.2rem; }
+.chat-row .mid { flex:1; min-width:0; } .chat-row .mid small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.chat-row .new { background:#22c55e; color:#04210f; border-radius:20px; padding:2px 10px; font-weight:800; }
+/* تحليل البيانات */
+.kpis { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:14px; }
+.kpi { border-radius:18px; padding:14px; color:#fff; background:linear-gradient(135deg,var(--k),color-mix(in srgb,var(--k) 40%,#111827)); }
+.kpi b { display:block; font-size:1.35rem; }
+.chart { display:flex; align-items:flex-end; gap:8px; height:170px; }
+.chart .col { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; font-size:.7rem; }
+.chart .pair { display:flex; gap:3px; align-items:flex-end; height:100%; width:100%; justify-content:center; }
+.chart i { width:40%; border-radius:6px 6px 0 0; min-height:2px; }
+.meter { height:12px; border-radius:8px; background:#ffffff18; overflow:hidden; margin:4px 0 10px; } .meter i { display:block; height:100%; }

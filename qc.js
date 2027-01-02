@@ -48,22 +48,4 @@ department = async d => {
   }
 };
 
-// مكالمة صوت أو فيديو: رابط غرفة يصل للطرف الآخر داخل الشات
-const openChatBefore = openChat;
-openChat = options => {
-  const call = video => async () => {
-    const link = `https://meet.jit.si/erp-${crypto.randomUUID()}${video ? '' : '#config.startWithVideoMuted=true'}`;
-    const tab = window.open('', '_blank');
-    check(await db.from(options.table).insert({ ...options.row, body: link }));
-    if (tab) { tab.opener = null; tab.location = link; }
-  };
-  const bar = h('p', {}, button('📞 مكالمة', call(false)), ' ', button('🎥 فيديو', call(true)),
-    options.table === 'dms' ? [' ', button('🗑 حذف المحادثة', async () => {
-      if (!confirm('حذف المحادثة من عندك؟')) return;
-      check(await db.rpc('dm_clear', { p_other: options.row.to_id }));
-      people();
-    })] : null);
-  return openChatBefore({ ...options, toolbar: h('div', {}, options.toolbar, bar) });
-};
-
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
