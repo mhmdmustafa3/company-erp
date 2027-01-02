@@ -82,3 +82,19 @@ new MutationObserver(() => {
   if (bar && !atHome() && !bar.querySelector('.back')) bar.prepend(h('button', { type: 'button', className: 'back dressed', textContent: '➜', ariaLabel: 'للخلف', onclick: goBack }), ' ');
 }).observe(app, { childList: true, subtree: true });
 addEventListener('popstate', () => { if (user && !atHome()) { history.pushState({ erp: 1 }, ''); goBack(); } });
+
+// مسح المنتج من شاشة منتجات المتجر
+const adminBeforeDelete = storeAdmin;
+storeAdmin = async d => {
+  await adminBeforeDelete(d);
+  const items = check(await db.rpc('store_admin'));
+  app.querySelectorAll('.products > .box').forEach((card, n) => {
+    const item = items[n];
+    if (!item) return;
+    card.append(h('p', {}, button('🗑 مسح المنتج', async () => {
+      if (!confirm(`مسح "${item.name}" (${item.code})؟\nهيتشال من المتجر ومن المخزن كمان`)) return;
+      check(await db.rpc('delete_item', { p_item: item.id }));
+      storeAdmin(d);
+    })));
+  });
+};
